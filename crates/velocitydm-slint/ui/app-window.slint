@@ -405,6 +405,7 @@ export component AppWindow inherits Window {
     in-out property <string> add-url;
     in-out property <string> add-quality: "best";
     in-out property <string> add-limit;
+    in-out property <string> add-filename;
     in-out property <string> total-speed: "idle";
     in-out property <bool> show-settings: false;
     in-out property <bool> empty: true;
@@ -503,6 +504,11 @@ export component AppWindow inherits Window {
                     placeholder-text: "off";
                     text <=> root.add-limit;
                     width: 72px;
+                }
+                LineEdit {
+                    placeholder-text: "filename (optional)";
+                    text <=> root.add-filename;
+                    width: 130px;
                 }
                 FilledButton {
                 text: "Add";

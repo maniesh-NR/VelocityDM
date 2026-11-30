@@ -236,6 +236,10 @@ fn main() -> ExitCode {
         }
         let limit = vdm_core::util::parse_bytes(ui.get_add_limit().as_str()).unwrap_or(0);
         let quality = ui.get_add_quality().to_string();
+        // Filename override (gate 0021, spec §2): HTTP adds only —
+        // magnet/.torrent paths keep their engine signatures (gtk3/
+        // SwiftUI/Qt parity); empty trims to None.
+        let filename = ui.get_add_filename().trim().to_string();
         let mut err = None;
         if url.starts_with("magnet:") {
             match vdm_core::bt::Magnet::parse(&url) {
@@ -261,6 +265,11 @@ fn main() -> ExitCode {
             let opts = HttpOptions {
                 quality: quality.trim().to_string(),
                 rate_limit_bps: limit,
+                filename: if filename.is_empty() {
+                    None
+                } else {
+                    Some(filename)
+                },
                 ..Default::default()
             };
             if let Err(e) = engine_a.add_download(&url, opts) {
