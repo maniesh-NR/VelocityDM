@@ -139,9 +139,14 @@ class NativeEngineLiveTest {
         ).toString(Charsets.UTF_8)
         assertTrue(add.contains("\"id\""), "add reply: $add")
 
+        // ACCUMULATE across polls — pollEvents drains the bounded queue, so a
+        // CI scheduler split can deliver task-added and task-completed in two
+        // separate drains; overwriting would lose the first event and the
+        // ordering check could never turn true (caught: 4 red runs on the
+        // v1.1.0 tag-cut CI, all passed locally).
         var events = ""
         await(what = "task-added then task-completed events") {
-            events = VdmNative.pollEvents(handle).toString(Charsets.UTF_8)
+            events += VdmNative.pollEvents(handle).toString(Charsets.UTF_8)
             val added = events.indexOf("\"task-added\"")
             val completed = events.indexOf("\"task-completed\"")
             added in 0 until completed
