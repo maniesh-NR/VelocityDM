@@ -25,8 +25,8 @@ android {
         targetSdk = 34
         // FROZEN with the v1.0.0-family releases (gate 0005): the S12-e
         // restructure is UI-only; the Android promotion gate owns any bump.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     buildTypes {

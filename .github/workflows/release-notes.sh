@@ -136,9 +136,18 @@ android)
 cat > notes.md <<EOF
 # VelocityDM $TAG — Android
 
-Clean-room, IDM-style download manager (Android 8.0+): segmented HTTP/HTTPS,
-HLS (AES-128), BitTorrent + magnet, scheduler, Material Design UI, Rust engine
-via JNI.
+Clean-room, IDM-style download manager (Android 8.0+): Material Design 3 UI
+for a desktop VelocityDM daemon over LAN, sharing the JSON-RPC + SSE protocol
+of the desktop release.
+
+## Read this first (honest boundary)
+
+This APK is **engine-less by design** for this train: LOCAL downloads are
+not available — the app shows a loud banner and stops at the door. What
+works is **remote mode**: control a desktop VelocityDM daemon (Windows /
+Linux / macOS) over your LAN (TLS with self-signed pinning + Bearer token
+pairing via \`velocitydm lan-token\`). The on-device Rust engine (the same
+core as the desktop release, via JNI) ships with the v1.2.0 promotion.
 
 ## Assets
 
@@ -152,8 +161,11 @@ Sideload the APK ("install unknown apps" permission), or:
 
 ## What works
 
-Segmented HTTP/HTTPS with resume, per-download connections, rate limits,
-scheduler, download queue with notifications, Material Design 3 UI.
+Remote mode: browse the daemon's download list live (200 ms polling),
+add URLs / magnets / torrents to the desktop daemon, pause/resume/stop/
+remove, scheduler visibility, download notifications, Material Design 3
+UI, dark theme. LAN pairing: run \`velocitydm lan-token\` on the desktop,
+enter host + token on the device, compare the fingerprint out-of-band.
 
 $LIMITATIONS
 
@@ -213,7 +225,7 @@ footprint (~6 MB RAM idle).
 | \`velocitydm-$VER-windows-x64.zip\` / \`-x86.zip\` | Windows 10/11: GUI + daemon + CLI + NMH |
 | \`velocitydm-$VER-windows7-x64.zip\` / \`-x86.zip\` | Windows 7 headless payload (daemon + CLI + NMH) |
 | \`velocitydm-$VER-macos-aarch64.zip\` / \`-x64.zip\` | macOS: GUI + daemon + CLI + NMH |
-| \`velocitydm-$VER-android.apk\` | Android 8.0+ (debug-signed) |
+| \`velocitydm-$VER-android.apk\` | Android 8.0+ (debug-signed) — remote mode only this train (controls a desktop daemon over LAN); the on-device engine ships in v1.2.0 |
 | \`chromium-$VER.zip\` / \`edge-$VER.zip\` / \`firefox-$VER.zip\` / \`opera-$VER.zip\` | MV3 browser extensions |
 | \`SHA256SUMS.txt\` | SHA-256 checksums |
 
