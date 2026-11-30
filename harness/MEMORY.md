@@ -1892,8 +1892,13 @@ session reads this file first, then `ROADMAP.md`.
   6 and 7); issue #5 commented with the round-7 record.
 - **No code changes** — harness-only commit (DECISIONS + ROADMAP +
   MEMORY), pushed immediately per the push-after-every-commit
-  discipline. No backup row (decision-only round, per the round-5
-  precedent).
+  discipline. **CI witness: 16/16 ALL-GREEN first run at e0b50f3**
+  (all 8 required + all 8 preview jobs; harness-markdown-only diff, as
+  expected). No backup row (decision-only round, per the round-5
+  precedent). Push auth note: the prior sessions' `gitpush` alias/env
+  token did not survive the recycle — the push used the persistent
+  `.gh_token` file via a runtime credential helper (token never on the
+  command line); RUNBOOK's existing token-section still applies.
 - **Queue state**: still EMPTY. Every remaining roadmap item is
   owner-gated (D5:A verification, S9-W2 Apple ID, T1/T3 VM, S10
   Flathub account) or parked with a recorded disposition (B24 CocCoc
