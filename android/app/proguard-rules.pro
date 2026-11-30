@@ -26,3 +26,12 @@
 # OkHttp (unchanged from the Compose era)
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# S8-W2 (gate 0020): JNI name stability. The blanket `-keep class
+# com.velocitydm.shared.**` rule above already pins the VdmNative class
+# name (the native symbols are Java_com_velocitydm_shared_engine_...);
+# this belt-and-braces rule keeps ANY class with native methods
+# un-renamed regardless of future keep-rule refactors.
+-keepclasseswithmembernames class * {
+    native <methods>;
+}

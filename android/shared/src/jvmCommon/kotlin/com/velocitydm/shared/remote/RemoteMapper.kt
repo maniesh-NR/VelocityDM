@@ -91,9 +91,45 @@ object RemoteMapper {
         return JsonObject(root)
     }
 
-    fun magnetParams(magnet: String): JsonObject = JsonObject(
-        mapOf("magnet" to JsonPrimitive(magnet))
-    )
+    /**
+     * The LOCAL add payload (S8-W2, gate 0020): unlike [addParams],
+     * EVERY [DownloadOptions] field crosses — the embedded engine
+     * honors per-task `options.outDir` (task.rs) — and headers map to
+     * an array-of-pairs because the Rust `HttpOptions.headers` is
+     * `Vec<(String, String)>`. These shapes are pinned by
+     * NativeMapperTest; no remote path ever sends them.
+     */
+    fun localAddParams(url: String, dirPath: String, opts: DownloadOptions): JsonObject {
+        val options = mutableMapOf<String, JsonElement>(
+            "outDir" to JsonPrimitive(dirPath),
+        )
+        if (opts.filename != null) options["filename"] = JsonPrimitive(opts.filename)
+        if (opts.rateLimitBps > 0) options["rateLimitBps"] = JsonPrimitive(opts.rateLimitBps)
+        if (opts.connections > 0) options["connections"] = JsonPrimitive(opts.connections)
+        if (opts.mirrors.isNotEmpty()) {
+            options["mirrors"] = JsonArray(opts.mirrors.map { JsonPrimitive(it) })
+        }
+        if (opts.headers.isNotEmpty()) {
+            options["headers"] = JsonArray(
+                opts.headers.entries.map { (k, v) -> JsonArray(listOf(JsonPrimitive(k), JsonPrimitive(v))) },
+            )
+        }
+        return JsonObject(
+            mapOf(
+                "url" to JsonPrimitive(url),
+                "options" to JsonObject(options),
+            ),
+        )
+    }
+
+    /** The magnet add payload. Remote (W1): magnet only. Local (S8-W2):
+     *  `outDir` rides top-level — `downloads.addTorrent` accepts it
+     *  (vdm-rpc lib.rs) so local magnets land in the picked dir. */
+    fun magnetParams(magnet: String, outDir: String? = null): JsonObject {
+        val m = mutableMapOf<String, JsonElement>("magnet" to JsonPrimitive(magnet))
+        if (outDir != null) m["outDir"] = JsonPrimitive(outDir)
+        return JsonObject(m)
+    }
 
     private fun JsonObject.string(key: String): String? =
         runCatching { this[key]?.jsonPrimitive?.contentOrNull }.getOrNull()?.takeIf { it.isNotEmpty() }
