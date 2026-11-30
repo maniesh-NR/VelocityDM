@@ -1,7 +1,7 @@
-backup: 2026-11-30T03:21:15Z
-repo HEAD: bf8f979427c76d5c2b391325c774f608ef91ee5d
+backup: 2026-11-30T04:48:53Z
+repo HEAD: f911d8f4530b4c640b5ce1a0d98bfbf622b2ecd8
 repo branch: main
-tags: v1.0.0 v1.0.0-android v1.0.0-extensions v1.0.0-linux v1.0.0-macos v1.0.0-windows 
+tags: v1.0.0 v1.0.0-android v1.0.0-extensions v1.0.0-linux v1.0.0-macos v1.0.0-windows v1.1.0 v1.1.0-android v1.1.0-extensions v1.1.0-linux v1.1.0-macos v1.1.0-windows 
 dirty files: 0
 
 release-assets (sha256):

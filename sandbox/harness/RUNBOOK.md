@@ -254,8 +254,16 @@ rule violations"). The promotion gate relaxes/edits the ruleset
 deliberately. Consequences:
 
 - The "Normal publish flow" above (publish-velocitydm.sh force-moves
-  tags) CANNOT run until the promotion gate — and must not be worked
-  around by deleting the ruleset ad hoc.
+  the v1.0.0-family tags) CANNOT run until the promotion gate — and must
+  not be worked around by deleting the ruleset ad hoc.
+- **2026-11-30 (owner round 6, D13 — deliberate edit, not an ad-hoc
+  bypass):** the ruleset pattern was narrowed `refs/tags/v*` →
+  `refs/tags/v1.0.0*`. The frozen v1.0.0-family tags keep their
+  creation+update protection (release rollback "move the tag" for those
+  still needs a deliberate ruleset edit), while NEW train tags (the
+  owner-directed v1.1.0 cut; future v1.2.0*) are creatable. New trains
+  must still move their OWN tags one per command and never touch the
+  frozen family.
 - `release.yml` `workflow_dispatch` is likewise forbidden until the
   promotion gate: a manual dispatch with a `tag_name` builds from the
   branch HEAD and would clobber frozen assets with the Views build.
