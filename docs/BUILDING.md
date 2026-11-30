@@ -156,11 +156,22 @@ ports) and the duplication-drift risk of the three copied files.
 ## Android
 
 See `android/README.md`. No Gradle wrapper is committed: install
-Gradle 8.9 + JDK 17 + the Android SDK (`platforms;android-34`,
+Gradle 8.9 + JDK 17+ + the Android SDK (`platforms;android-34`,
 `build-tools;34.0.0`) and run `gradle -p android :shared:jvmTest
 :app:assembleDebug` (or `assembleRelease` for the minified build).
 One universal APK per release — no per-ABI splits. CI runs the same
 commands on the non-required `android-frontend` job.
+
+**The native engine (S8-W2):** plain gradle builds need NO Rust
+toolchain — the Kotlin compiles without `libvdm_jni.so` and local mode
+fails loudly at load (banner; remote mode unaffected); APKs that carry
+the engine are built by the `android-native-engine` CI preview job or
+by hand (rustup target `aarch64-linux-android` + the NDK clang wrappers
++ `-PvdmNativeLibDir` staging — the full recipe is in
+`android/README.md` §The native engine). The live JNI round-trip tests
+(`NativeEngineLiveTest`) run for real when `VDM_NATIVE_LIB` points at
+the host-built cdylib (`cargo build --release -p vdm-jni`) and skip
+cleanly when it is unset.
 
 ## GTK3 frontend (preview, S12-lin2)
 

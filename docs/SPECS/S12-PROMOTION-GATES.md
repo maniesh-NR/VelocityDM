@@ -26,10 +26,10 @@ Reference surface = the shipped egui GUI (`crates/velocitydm/src/gui.rs`).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | URL entry | ✓ | ✓ (EDIT) | ✓ (LineEdit) | ✓ (NSTextField) | ✓ (Entry, Enter-to-add) | ✓ (TextField, Enter-to-add via `.onSubmit`) | ✓ (TextInput, Enter-to-add via `onAccepted`) | ✓ (AddDialog) |
 | Filename override | ✓ `add_filename` (dead field — no TextEdit binds it) | ✗ (gap) | ✗ (gap) | ✗ (gap) | ✓ (real Entry → `HttpOptions.filename`; closes the gap) | ✓ (real bound field → `options.filename`; closes the gap in this tree) | ✓ (real TextInput → `HttpOptions.filename`; closes the gap in this tree) | ✓ (name field) |
-| Quality preset | ✓ ("best"…) | ✓ | ✓ | ✓ | ✓ (Entry, default "best") | ✓ (Entry, default "best") | ✓ (TextInput, default "best") | ✗ (not applicable — Kotlin-port engine has no quality presets) |
+| Quality preset | ✓ ("best"…) | ✓ | ✓ | ✓ | ✓ (Entry, default "best") | ✓ (Entry, default "best") | ✓ (TextInput, default "best") | ✗ (add dialog exposes filename + limit only; the embedded engine SUPPORTS presets since S8-W2 — a promotion-lane UI item) |
 | Speed limit | ✓ | ✓ | ✓ | ✓ | ✓ (Entry, `parse_bytes`) | ✓ (Entry, `parseBytes`) | ✓ (TextInput, `parse_bytes`) | ✓ (limitBps) |
-| magnet: URL | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (→ top-level `magnet` param) | ✓ (→ `BtSpec::Magnet` in-process) | ✗ (http/https only by design; S8 owns engine unification) |
-| Local .torrent path | ✓ | ✓ | ✓ | ✗ (gap: magnet works, local paths do not) | ✓ (read → `TorrentBytes`) | ✓ (typed path field → top-level `torrentPath`; closes the gap in this tree) | ✓ (path/existing-file → `TorrentBytes` in-process) | ✗ (by design, as above) |
+| magnet: URL | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (→ top-level `magnet` param) | ✓ (→ `BtSpec::Magnet` in-process) | ✓ via VIEW/share intents → `downloads.addTorrent` (S8-W2; AddDialog keeps the http/https gate — typed-magnet entry is a promotion-lane UI gap) |
+| Local .torrent path | ✓ | ✓ | ✓ | ✗ (gap: magnet works, local paths do not) | ✓ (read → `TorrentBytes`) | ✓ (typed path field → top-level `torrentPath`; closes the gap in this tree) | ✓ (path/existing-file → `TorrentBytes` in-process) | ✗ (`content://` VIEW intents cannot reach the filesystem-path API; SAF copy-to-cache is future work — S8-W2 recorded non-goal) |
 | VIEW intent auto-add | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ✓ |
 
 ### 1.2 Task list + actions
@@ -39,7 +39,7 @@ Reference surface = the shipped egui GUI (`crates/velocitydm/src/gui.rs`).
 | Pause / resume / remove | ✓ | ✓ (hit-tested drawn buttons) | ✓ | ✓ | ✓ (per-row buttons) | ✓ (per-row buttons) | ✓ (per-row MouseArea buttons, can-pause/can-resume gated) | ✓ (row buttons) |
 | Progress + speed + ETA | ✓ | ✓ | ✓ | ✓ | ✓ (ProgressBar + stats line; header total-speed banner) | ✓ (linear `ProgressView` clamped 0…1 + stats line; header total-speed banner) | ✓ (drawn linear bar (permille) + stats line; header total-speed banner) | ✓ (LinearProgressIndicator + stats line) |
 | Per-task error display | ✓ | ✓ | ✓ | ✓ | ✓ (error AND notice lines, visibility-toggled) | ✓ (error AND notice lines, visibility-toggled) | ✓ (error AND notice lines, visibility-toggled) | ✓ (per-task error text) |
-| BT peers/seeds line | ✓ | ✓ | ✓ | ✓ | ✓ (`{}p/{}s` when peers > 0) | ✓ (`Xp/Ys` when peers > 0) | ✓ (`{n}p/{n}s` for BT kinds) | n/a (no BT engine yet) |
+| BT peers/seeds line | ✓ | ✓ | ✓ | ✓ | ✓ (`{}p/{}s` when peers > 0) | ✓ (`Xp/Ys` when peers > 0) | ✓ (`{n}p/{n}s` for BT kinds) | ✗ (the embedded engine produces p/s since S8-W2; the card drops them per the W1 mapping — a promotion-lane UI item) |
 | Stale rows on daemon death | handles engine stop | in-process (shares core) | in-process | ✓ fixed in source 2026-11-24 (stale banner + frozen rows + 2 s probe; compile witness `swift-frontend`) | in-process (shares core; engine-removed tasks drop their rows in-place) | ✓ (stale banner + frozen rows + 2 s probe; the gate-0010 consumer contract restated — SSE consumer) | in-process (shares core; membership resets drop removed rows) | in-process (shares engine) |
 
 ### 1.3 Settings
@@ -51,7 +51,7 @@ Reference surface = the shipped egui GUI (`crates/velocitydm/src/gui.rs`).
 | Proxy (parse + display) | ✓ | ✓ | ✓ | ✓ (structured round-trip, gate 0004 fix) | ✓ (Entry, `proxy_display` push-back) | ✓ (structured round-trip, `RpcProxy.parse`; "none" clears) | ✓ (TextInput, `proxy_display` push-back; "none" clears) | ✗ |
 | Scheduler stop window | ✓ | ✓ | ✓ | ✓ | ✓ (start/end Entries) | ✓ (start/end Entries, `isHHMM`-validated) | ✓ (from/to TextInputs, `is_hhmm` both-ends rule) | ✗ |
 | Shutdown-when-done | ✓ | ✓ | ✓ | ✓ | ✓ (CheckButton) | ✓ (Toggle) | ✓ (toggle button) | ✗ |
-| Max active / connections | ✓ | ✓ | ✓ | ✓ | ✓ (SpinButtons 1..32 / 1..16, clamped on Apply) | ✓ (1…16 / 1…32, clamped on Apply — the clamps the AppKit path lacks are implemented here) | ✓ (TextInputs 1…32 / 1…16, clamped on Apply) | ~ (connections fixed 1..8 in engine) |
+| Max active / connections | ✓ | ✓ | ✓ | ✓ | ✓ (SpinButtons 1..32 / 1..16, clamped on Apply) | ✓ (1…16 / 1…32, clamped on Apply — the clamps the AppKit path lacks are implemented here) | ✓ (TextInputs 1…32 / 1…16, clamped on Apply) | ~ (engine maxActive=3 default + per-task connections, no UI — S8-W2 documented delta; settings UI is a promotion-lane item) |
 
 Android settings gaps are NOT promotion blockers for the Android gate:
 the shipped surface contract for Android v1.0.0 (Compose) never had them;
@@ -70,7 +70,7 @@ replaces (gate 0005 wording), not against the desktop settings surface.
 
 | Aspect | egui | Win32 | Slint | Swift (AppKit) | GTK3 | SwiftUI | Qt Quick | Android |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Core binding | in-process | in-process | in-process | remote JSON-RPC (loopback, trust-boundary compliant) | in-process | remote JSON-RPC (loopback, trust-boundary compliant; cookie-less sessions + redirect refusal) | in-process (fixed-port loopback RPC server for external clients; cxx-qt bridge) | in-process Kotlin-port engine locally + OPTIONAL remote control of a desktop daemon (S8-W1: authenticated TLS + bearer token, TOFU-pinned, SSE consumer per gate-0010; unification onto the Rust core remains S8-W2) |
+| Core binding | in-process | in-process | in-process | remote JSON-RPC (loopback, trust-boundary compliant) | in-process | remote JSON-RPC (loopback, trust-boundary compliant; cookie-less sessions + redirect refusal) | in-process (fixed-port loopback RPC server for external clients; cxx-qt bridge) | in-process shared Rust engine via `crates/vdm-jni` (S8-W2: the `vdm_rpc::dispatch` ferry, 200 ms poll, sticky per-id pauses; the Kotlin-port engine is retired) + OPTIONAL remote control of a desktop daemon (S8-W1: authenticated TLS + bearer token, TOFU-pinned, SSE consumer per gate-0010) |
 | Progress refresh | repaint loop | `SetTimer` 200 ms | Timer | SSE stream (gate 0010) + stream-state recovery | glib timeout 200 ms poll (in-process; SSE change is Swift-only) | SSE stream (the gate-0010 consumer contract restated; stream-state recovery incl. launch-with-dead-daemon idempotency) | QML `Timer` 200 ms poll (SSE deferred — recorded in RUNBOOK/README) | ViewModel flow |
 
 ## 2. Packaging plan (what changes, per surface, at promotion)
@@ -88,7 +88,7 @@ asset today.
 | Win32/D2D | `velocitydm-win32.exe` joins the two windows zips | release.yml windows job gains a `frontend/win32` build step (standalone workspace, MSVC) | frozen v1.0.0-family releases untouched — promotion targets the NEXT v-tag; `v*` tag ruleset (creation+update restricted) stays active; release.yml `workflow_dispatch` remains forbidden until the gate passes |
 | Slint | `velocitydm-slint` joins both linux tars | it is already a root-workspace member: add the bin to the two `cp` staging lines (gnu + musl) | same ruleset; the musl build must keep the slint software-renderer path working |
 | Swift/AppKit | `VelocityDM.app` bundle joins the two macos zips | `packaging/macos/bundle-macos.sh` / `make-app.sh` on a macos-latest runner (SwiftPM; the osxcross job cannot build Swift) | a NEW macos build job in release.yml at promotion; bundle icon/Info.plist/minimum macOS 10.15 from `macos-app/` |
-| Android Views | the Views APK replaces the Compose APK in the `-android` release | the existing android release job already builds `assembleRelease` from the tree — the change is the versionCode/versionName bump + the promotion record | versionCode 1 / versionName 1.0.0 frozen until the gate (gate 0005 rule); record the release-mode size delta (debug APK 6.6 MB vs 10.5 MB Compose at gate 0005; R8 release already exercised in CI) |
+| Android Views | the Views APK replaces the Compose APK in the `-android` release | the android release job builds plain-gradle (no Rust step, FROZEN per S12-e); S8-W2 adds the packaging decision to this gate: the release job must gain the arm64 cross-compile + jniLibs staging (mirroring the `android-native-engine` preview job) BEFORE the first post-S8-W2 android tag — until then its APKs are engine-less by design (fail-loud banner) | versionCode 1 / versionName 1.0.0 frozen until the gate (gate 0005 rule); record the release-mode size delta incl. `libvdm_jni.so` (host cdylib 3.5 MB; R8 release already exercised in CI) |
 
 General rules (all surfaces): the six v1.0.0-family releases stay frozen
 (assets already attached are never clobbered); every packaging change
@@ -134,7 +134,15 @@ steps; partial passes promote nothing — the gate re-runs after a fix):
    filename, limit); pause/resume/remove; OS dynamic color on 12+,
    seeded scheme below 12; app survives screen rotation + process death
    (service restarts); R8 release build (CI already builds it — the
-   owner verifies RUNTIME).
+   owner verifies RUNTIME). **S8-W2 native-engine rows (gate 0020):**
+   local add/pause/resume/remove against the real engine on-device;
+   the magnet VIEW-intent path incl. BT/DHT network behavior (public
+   BEP-5 bootstrap, ephemeral UDP bind, tracker announces — a behavior
+   change vs the retired fail-fast Kotlin port); sniffed-HLS add;
+   `.part`/`.vdmctl` resume across app restarts; the load-failure
+   banner on an engine-less build; background/Doze lifetime of engine
+   threads under the foreground service; real dir writes; arm64 load
+   path (16 KB page alignment).
 5. **Extensions (already shipped, re-check at the same moment):** one
    Chromium-family takeover end-to-end including the B6 confirmation
    page + decline → browser download continues; Firefox NM host

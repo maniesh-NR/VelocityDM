@@ -5,6 +5,13 @@ health probe. Plain JSON-RPC 2.0 over `POST /rpc`, server-sent events over
 `GET /events`. The CLI, the native messaging host and the GUI all speak this
 same surface.
 
+> Client note (S8-W2): the Android app's LOCAL mode is also an
+> in-process consumer of this dispatch surface — `crates/vdm-jni`
+> ferries `vdm_rpc::dispatch` over JNI (byte-array ABI); the method
+> set is identical (the app-used subset), with one in-process guard
+> (`queue.set onQueueDrained` is desktop-only). Recorded decision: no
+> protocol change in S8-W2.
+
 ```sh
 ./target/release/velocitydm daemon --addr 127.0.0.1:36990
 ./target/release/velocitydm --addr 127.0.0.1:36990 add https://example.com/file.zip

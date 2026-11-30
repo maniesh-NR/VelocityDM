@@ -88,7 +88,10 @@ plus `GET /events` (SSE) and `GET /health`.
 
 ## Android components
 
-`MainActivity` (Compose) → `DownloadsViewModel` → `SegmentEngine`
-(coroutines + OkHttp, same range-pool/`.vdmctl` model) →
+`MainActivity` (Views + MDC) → `DownloadsViewModel` → `NativeEngine`
+(the shared Rust engine embedded in-process via `crates/vdm-jni` —
+S8-W2; the Kotlin-port SegmentEngine is retired) →
 `DownloadService` (foreground, notifications) + `BootReceiver`;
-`BrowserActivity` provides the 1DM-style sniffer browser.
+`BrowserActivity` provides the 1DM-style sniffer browser. Remote mode
+(S8-W1) replaces the local engine with `RemoteEngine`, an OkHttp
+client of a desktop daemon's LAN RPC.

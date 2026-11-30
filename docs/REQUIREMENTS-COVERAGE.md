@@ -13,7 +13,7 @@ numbers refer to verified artifacts (tests in-tree, binaries built).
 | Linux Mint Cinnamon/MATE/Xfce/Debian | Done | glibc build verified end-to-end; `.desktop` + install.sh; musl static build for older baselines |
 | Flatpak | Done | `packaging/flatpak/io.github.velocitydm.VelocityDM.yml` |
 | Portable version | Done | `--portable` flag (config beside the binary) + launcher script |
-| Android 8+ armv7/arm64 with 1DM-style features | Done (source) | `android/` — Views app, segmented engine, sniffer browser, takeover, foreground service; APK must be built with the Android SDK (README); remote mode (S8-W1) pairs with a desktop daemon over authenticated TLS + token (LAN) |
+| Android 8+ arm64 with 1DM-style features | Done (source) | `android/` — Views app, native Rust engine in-process (S8-W2: `crates/vdm-jni` ferrying `vdm_rpc::dispatch` — HTTP/HLS/DASH/magnet via the shared core; the Kotlin-port engine is retired), sniffer browser, takeover, foreground service; remote mode (S8-W1) pairs with a desktop daemon over authenticated TLS + token (LAN). **arm64-v8a only** — armv7 devices have no local engine (remote mode unaffected); native-engine APKs are CI-preview/owner-built until the v1.2.0 promotion owns packaging (plain-gradle APK = engine-less local mode, fail-loud banner) |
 | Browser extensions Chrome/Edge/Firefox/Opera (MV3) | Done | 4 zips built (`extensions/dist`); MV3 service worker (Firefox/Safari event-page variant); 253 node assertions |
 | Safari extension | Preview (CI build witness only) | Safari manifest variant (`downloads`/`proxy` stripped — APIs Safari lacks; gate 0019) + converter-driver CI witness (unsigned `xcodebuild` on `macos-latest`); no signed/notarized artifact — distribution is the owner Apple-ID lane (S9-W2); native messaging needs the containing-app `SafariWebExtensionHandler` bridge (W2, own gate) — see `docs/EXTENSIONS.md` §Safari |
 | Video stream sniffing/capture | Done | Extension `webRequest` sniffing with quality labels; HLS engine with AES-128 + SAMPLE-AES (AAC/TS) + EXT-X-MAP init sections; DASH `.mpd` engine (S6: static manifests — SegmentTemplate/SegmentTimeline/SegmentList/SegmentBase+SIDX, DRM loud-fail); Android sniffer browser |
@@ -79,8 +79,13 @@ connection reuse. A/B on 128 MiB / 8 connections with simulated WAN RTT:
    slice is AAC-ADTS over MPEG-TS with identity keyformat; every other
    shape (fMP4+SAMPLE-AES, video/AC-3/LATM sub-samples, DRM keyformats)
    loud-fails with a named reason.
-5. **Android APK not built here** (SDK download size); source + instructions
-   complete.
+5. **Android native-engine APK not shipped by the frozen release
+   pipeline** (S8-W2): the release.yml android job is plain-gradle (no
+   Rust step) by design, so its APKs carry no `libvdm_jni.so` and local
+   mode fails loudly (banner). Native-engine APKs are CI-preview
+   (`android-native-engine` job) / owner-built; the release-packaging
+   decision is the owner-gated v1.2.0 promotion's. On-device runtime
+   behavior is owner verification (D5:A), never CI-substituted.
 6. Scheduler stop-window uses UTC wall-clock (documented in
    `engine/scheduler.rs`); no DHT means private magnets without trackers
    cannot resolve.

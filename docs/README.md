@@ -17,7 +17,7 @@ circumvention logic of any kind.
 | `velocitydm` | `crates/velocitydm` | Daemon + CLI (and the `gui` feature for desktop builds) |
 | `velocitydm-nmh` | `crates/velocitydm-nmh` | Native messaging host for browser extensions |
 | Browser extension | `extensions/` | One MV3 codebase packaged for Chrome/Edge/Opera/Firefox (+ Safari converter preview) |
-| Android client | `android/` | Kotlin + Compose, Material You dynamic color on 12+ |
+| Android client | `android/` | Kotlin Views+KMP app, Material You dynamic color on 12+; local downloads run the shared Rust engine in-process via `vdm-jni` (S8-W2) |
 | Packaging | `packaging/` | Linux, Flatpak, Windows, macOS, portable |
 | `win7/` | `win7/` | Windows 7 headless workspace (daemon + CLI + NMH) |
 

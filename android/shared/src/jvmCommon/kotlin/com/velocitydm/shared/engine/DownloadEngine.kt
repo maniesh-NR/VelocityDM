@@ -1,11 +1,13 @@
 package com.velocitydm.shared.engine
 
 /**
- * The engine contract both download modes implement (S8-W1):
- * [SegmentEngine] (local Kotlin engine, files land on this device)
- * and `RemoteEngine` (a remote-control client of a desktop daemon over
- * the authenticated LAN RPC). The ViewModel depends on this surface
- * only, so the mode switch is a construction-time decision.
+ * The engine contract both download modes implement (S8-W1; the local
+ * implementation changed in S8-W2): `NativeEngine` (the shared Rust
+ * engine embedded in-process via the vdm-jni ferry — the Kotlin-port
+ * SegmentEngine is retired) and `RemoteEngine` (a remote-control client
+ * of a desktop daemon over the authenticated LAN RPC). The ViewModel
+ * depends on this surface only, so the mode switch is a
+ * construction-time decision.
  */
 interface DownloadEngine {
     /** Live task list (updated in place; snapshot with toList()). */

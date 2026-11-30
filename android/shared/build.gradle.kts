@@ -8,16 +8,18 @@ plugins {
 //
 //   commonMain  pure, platform-independent logic — the Md3 token-engine
 //               port (goldens asserted against the checked-in Rust-generated
-//               md3-tokens-baseline.json), interval-leasing math, the
-//               .vdmctl control-file schema + validation, token-bucket wait
-//               math, formatting, URL/filename sanitization, task models
-//               on String paths.
+//               md3-tokens-baseline.json), formatting, URL/filename
+//               sanitization, task models on String paths. (S8-W2: the
+//               Kotlin download-engine math — RangePool/TokenBucket/Vdmctl
+//               — was RETIRED with SegmentEngine; the local engine is the
+//               shared Rust core via vdm-jni.)
 //   jvmCommon   custom intermediate source set shared by BOTH JVM-family
-//               targets (android + jvm): the SegmentEngine orchestration
-//               (OkHttp, RandomAccessFile, atomics, coroutines). Every
-//               platform-divergent seam lives behind this boundary, so
-//               :shared:jvmTest compiles and runs the common tests on the
-//               host JVM — and a future non-JVM target adds one actual set.
+//               targets (android + jvm): the NativeEngine orchestration
+//               (VdmNative JNI skin, 200 ms poll, in-place merge) and the
+//               remote/ LAN client stack. Every platform-divergent seam
+//               lives behind this boundary, so :shared:jvmTest compiles
+//               and runs the common tests on the host JVM — and a future
+//               non-JVM target adds one actual set.
 //   androidMain / jvmMain   target glue (both thin; the JVM code is in
 //               jvmCommon).
 

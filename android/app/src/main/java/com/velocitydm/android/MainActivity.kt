@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var adapter: DownloadsAdapter
     private lateinit var emptyView: TextView
     private lateinit var staleBanner: TextView
+    private lateinit var localBanner: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +90,15 @@ class MainActivity : ComponentActivity() {
                 staleBanner.visibility =
                     if (st.active && st.stale) View.VISIBLE else View.GONE
                 staleBanner.text = "${st.failure ?: "daemon unreachable"} — rows stale"
+            }
+        }
+        lifecycleScope.launch {
+            // S8-W2: local-mode engine failure (native library missing /
+            // init failed) — the honest no-fallback banner; remote mode
+            // is unaffected
+            viewModel.localEngineError.collect { err ->
+                localBanner.visibility = if (err != null) View.VISIBLE else View.GONE
+                localBanner.text = err?.let { "local engine unavailable: $it — remote mode still works" } ?: ""
             }
         }
     }
@@ -134,6 +144,21 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(
             staleBanner,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+
+        // S8-W2: local-engine failure banner (no native library in this
+        // build — the frozen release shape until the v1.2.0 promotion
+        // owns packaging; fail-loud by design, never a silent fallback)
+        localBanner = TextView(this).apply {
+            textSize = 12f
+            setTextColor(chrome.onErrorContainer())
+            setBackgroundColor(chrome.errorContainer())
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            visibility = View.GONE
+        }
+        root.addView(
+            localBanner,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
 

@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.velocitydm.shared.engine.DownloadEngine
 import com.velocitydm.shared.engine.DownloadOptions
-import com.velocitydm.shared.engine.SegmentEngine
+import com.velocitydm.shared.engine.NativeEngine
 import com.velocitydm.shared.engine.TaskState
 import com.velocitydm.shared.remote.RemoteEngine
 import com.velocitydm.android.service.DownloadService
@@ -24,21 +24,35 @@ data class RemoteStatus(
 )
 
 /**
- * Downloads screen model (S12-e; S8-W1 adds the dual mode).
+ * Downloads screen model (S12-e; S8-W1 adds the dual mode; S8-W2
+ * swaps the local engine).
  *
- * LOCAL mode (default) is unchanged: the Kotlin SegmentEngine inside
- * this app. REMOTE mode makes the phone a remote control of a desktop
- * daemon over the authenticated LAN RPC (RemoteEngine). The two task
- * lists are NEVER merged — switching modes replaces the list wholesale
- * and pauses the side being left (local tasks stop gracefully and stay
- * resumable via .part/.vdmctl; the desktop daemon is untouched).
+ * LOCAL mode runs the SHARED RUST ENGINE embedded in-process
+ * (NativeEngine over the vdm-jni ferry — S8-W2: the Kotlin-port
+ * SegmentEngine is retired). REMOTE mode makes the phone a remote
+ * control of a desktop daemon over the authenticated LAN RPC
+ * (RemoteEngine). The two task lists are NEVER merged — switching
+ * modes replaces the list wholesale and pauses the side being left
+ * (local tasks pause per-id — sticky userPaused — and stay resumable
+ * via the engine's .part/.vdmctl state; the desktop daemon is
+ * untouched).
+ *
+ * A build without the native library (plain-gradle APK — the frozen
+ * release shape until the v1.2.0 promotion owns packaging) surfaces
+ * an honest local-mode error banner via [localEngineError]; remote
+ * mode is unaffected.
  */
 class DownloadsViewModel(
     private val app: Application,
     private val engineScope: CoroutineScope,
 ) : ViewModel() {
 
-    private val localEngine = SegmentEngine(engineScope)
+    private val _downloadDir = MutableStateFlow(
+        File(app.getExternalFilesDir(null) ?: app.filesDir, "downloads").apply { mkdirs() }
+    )
+    val downloadDir: StateFlow<File> = _downloadDir
+
+    private val localEngine = NativeEngine(engineScope, _downloadDir.value.absolutePath)
     private var remoteEngine: RemoteEngine? = null
     private var mode: EngineMode = EngineMode.LOCAL
 
@@ -48,10 +62,10 @@ class DownloadsViewModel(
     private val _remoteStatus = MutableStateFlow(RemoteStatus(active = false, stale = false, failure = null))
     val remoteStatus: StateFlow<RemoteStatus> = _remoteStatus
 
-    private val _downloadDir = MutableStateFlow(
-        File(app.getExternalFilesDir(null) ?: app.filesDir, "downloads").apply { mkdirs() }
-    )
-    val downloadDir: StateFlow<File> = _downloadDir
+    /** Local-mode engine failure (native library missing / init
+     *  failed) — the honest no-fallback error surface. */
+    val localEngineError: StateFlow<String?> =
+        MutableStateFlow(localEngine.loadError)
 
     private val engine: DownloadEngine
         get() = remoteEngine ?: localEngine
@@ -68,9 +82,9 @@ class DownloadsViewModel(
     }
 
     /** Switch the engine (S8-W1 mode switch). Leaving local pauses all
-     *  local tasks (graceful, resumable); leaving remote closes the
-     *  stream (the daemon is untouched). Re-applying remote settings
-     *  rebuilds the connection with the new values. */
+     *  local tasks (sticky per-id pauses — resumable); leaving remote
+     *  closes the stream (the daemon is untouched). Re-applying remote
+     *  settings rebuilds the connection with the new values. */
     fun applyMode(settings: RemotePrefs.Settings) {
         val config = settings.toConfig()
         val newMode = if (settings.enabled && config != null) EngineMode.REMOTE else EngineMode.LOCAL
@@ -130,6 +144,9 @@ class DownloadsViewModel(
 
     override fun onCleared() {
         remoteEngine?.stop()
+        // S8-W2 teardown order (gate 0020): the poll loop stops first,
+        // the native engine is destroyed exactly once, THEN the scope.
+        localEngine.destroy()
         engineScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         super.onCleared()
     }
