@@ -1816,3 +1816,64 @@ session reads this file first, then `ROADMAP.md`.
   non-owner-gated implementation work remains in the roadmap — the batch
   instruction's queue is EMPTY; the next session starts from the owner's
   decisions (see DECISIONS Round 5 + the issue #5/#6 close conditions).
+
+## 2026-11-30 (session 26) — owner decision round 6 + the v1.1.0 release train CUT AND SHIPPED
+
+- **Owner round 6 (recorded in `harness/DECISIONS.md`)**: D5:A defer
+  again; **D12** — v1.2.0 SHIPS the arm64-v8a native-engine APK asset
+  (decision resolved; the release.yml staging change still lands at the
+  promotion gate); **D13** — cut the v1.1.0 train NOW.
+- **Ruleset 27298722 deliberately narrowed** `refs/tags/v*` →
+  `refs/tags/v1.0.0` + `refs/tags/v1.0.0-*` (owner-authorized via D13;
+  RUNBOOK-recorded): the frozen v1.0.0-family tags keep creation+update
+  protection, new train tags became creatable. A `~DEFAULT_BRANCH` entry
+  briefly slipped into the include list during the PUT and was removed
+  in the same session — final state verified via the API.
+- **Six tags, six releases, all assets attached**: `v1.1.0` +
+  `-linux` at d642441, `-macos`/`-windows` at 1ce7c7f,
+  `-android`/`-extensions` at 3b35ae4. Inter-tag commits are
+  lockfile/CI/test fixes only. Releases pre-created with
+  release-notes.sh notes (VER=1.1.0 per platform) BEFORE the publish
+  job ran, so CI's `gh release upload --clobber` attached fresh assets
+  into the rich notes (base = 14 assets, make_latest=true).
+- **Honest-boundary catch**: the release-notes.sh android section still
+  said "Rust engine via JNI / What works: segmented HTTP..." — the
+  retired-Kotlin-engine text that would have shipped FALSE notes. It
+  was rewritten BEFORE the cut: the v1.1.0 APK is engine-less by design
+  (fail-loud banner; remote mode = desktop daemon over LAN with TLS
+  pinning + `velocitydm lan-token` pairing); the on-device engine ships
+  at the v1.2.0 promotion (D12).
+- **Evidence-then-fix round 1 (run 46350449444 + 3 red Release runs)**:
+  (a) the version-bump commit missed the SIBLING lockfiles — qt/gtk3/
+  win32 pin the path-dep members and their locks still said 1.0.0, so
+  every `--locked` step failed; gtk3/win32 were masked green ONLY
+  because an earlier unlocked clippy step silently refreshed the lock
+  on the runner (accidental, never a policy); (b) the self-contained
+  win7 mirror (own workspace.package.version) would have shipped exes
+  reporting 1.0.0 inside the v1.1.0-windows zips — bumped to 1.1.0.
+  LESSON: a workspace version bump must sweep EVERY Cargo.lock that
+  pins the members by path — `git grep 'version = "1.0.0"' -- '**/Cargo.lock'`.
+- **Evidence-then-fix round 2 (run 46352593352)**: the first release
+  build since slint joined the root workspace exposed two latent breaks
+  in release.yml — the musl step panicked in yeslogic-fontconfig-sys
+  ("pkg-config has not been configured to support cross-compilation";
+  the first fontconfig diagnosis was wrong — libfontconfig1-dev was
+  preinstalled) and the osxcross container rustc 1.89 < slint 1.18 MSRV
+  1.92. BOTH fixed by scoping the musl + darwin builds to the shipped
+  bins (`-p velocitydm -p velocitydm-nmh` — slint is never staged in
+  those assets); the gnu build stays whole-workspace as the slint
+  compile witness. CI's musl witness never compiles slint — the release
+  job was its first.
+- **The android-native-engine "flake" was a REAL test bug** (4 red runs
+  of the same await): NativeEngineLiveTest OVERWROTE `events` on every
+  50 ms pollEvents drain; a CI scheduler split of task-added and
+  task-completed across two drains made the ordering check impossible.
+  Fixed by accumulating across polls. The engine was right all along —
+  the test mis-measured. Lesson: await-conditions that consume a
+  DRAINING queue must accumulate; state-snapshot conditions may
+  overwrite.
+- **Final state**: CI ALL-GREEN at 6b9708f (incl. android-native-engine
+  with the accumulate fix); all six releases verified with fresh assets
+  postdating their tags; issue #5 commented with the D12/D13/D5:A
+  record. The `v1.1.0 - roadmap` milestone stays OPEN (DHT/UDP/DASH/
+  SAMPLE-AES/Safari/Flathub + S11/S12 tracking).
