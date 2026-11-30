@@ -1,0 +1,21 @@
+[package]
+name = "vdm-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "VelocityDM Android JNI binding of the shared Rust engine (S8-W2, gate 0020)"
+
+# lib: cargo-testable ferry layer for the 3 required Test jobs (JVM-free).
+# cdylib: the System.loadLibrary("vdm_jni") artifact (host jvmTest witness +
+# aarch64-linux-android cross-compile in the preview CI job).
+[lib]
+crate-type = ["lib", "cdylib"]
+name = "vdm_jni"
+
+[dependencies]
+vdm-core = { path = "../vdm-core" }
+vdm-rpc = { path = "../vdm-rpc" }
+serde_json = { workspace = true }
+# jni 0.21.1 is already in the workspace lock (eframe/android-activity path)
+# — this dependency adds ZERO new external crates to the graph.
+jni = "0.21"

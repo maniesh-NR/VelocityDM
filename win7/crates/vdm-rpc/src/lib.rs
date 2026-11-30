@@ -681,7 +681,9 @@ fn send_sse<W: Write>(stream: &mut W, payload: &Value) -> std::io::Result<()> {
     stream.flush()
 }
 
-fn event_payload(evt: &Event) -> Value {
+// S8-W2 (gate 0020): consumed in-process by crates/vdm-jni (Android engine
+// binding) — same shapes the SSE stream emits; one-word visibility change only.
+pub fn event_payload(evt: &Event) -> Value {
     match evt {
         Event::TaskAdded { id } => json!({ "type": "task-added", "id": id }),
         Event::TaskStateChanged { id, state } => {

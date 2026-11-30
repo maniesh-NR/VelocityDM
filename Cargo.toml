@@ -7,6 +7,9 @@ members = [
     "crates/velocitydm",
     "crates/velocitydm-nmh",
     "crates/velocitydm-slint",
+    # S8-W2 (gate 0020): Android in-process JNI binding of the shared
+    # engine. NOT in the win7 workspace (mirror scope = shipped daemon+nmh).
+    "crates/vdm-jni",
 ]
 
 [workspace.package]

@@ -5908,6 +5908,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vdm-jni"
+version = "1.0.0"
+dependencies = [
+ "jni 0.21.1",
+ "serde_json",
+ "vdm-core",
+ "vdm-rpc",
+]
+
+[[package]]
 name = "vdm-md3"
 version = "1.0.0"
 dependencies = [
