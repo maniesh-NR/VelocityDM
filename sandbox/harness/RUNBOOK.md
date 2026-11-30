@@ -428,6 +428,41 @@ Four truths future sessions would burn time on:
   comments too).
 
 
+## Win32 / Slint / AppKit previews (S12 foundation + gate 0021)
+
+The three remaining S12 preview trees and their verification truths:
+
+- **Win32/D2D** (`frontend/win32/`, standalone workspace — the
+  Windows-only `windows` crate must stay out of the root workspace):
+  the dev sandbox is Linux with NO MSVC, so local verification is
+  `cargo fmt --manifest-path frontend/win32/Cargo.toml --all -- --check`
+  (fmt parses without compiling) + source review ONLY — the CI job
+  `Windows frontend (Win32 + Direct2D)` (fmt + clippy `-D warnings` +
+  release build on windows-latest) is the compile witness. windows-rs
+  API truth the sandbox cannot check (evidence-then-fix bdecf43):
+  `IDOK` is a `MESSAGEBOX_RESULT` newtype (cast via `.0`), and
+  `IsDialogMessageW`/`GetMessageW` return `BOOL` (use `.as_bool()`).
+- **Slint** (`crates/velocitydm-slint/`, root-workspace member):
+  FULLY locally verifiable — `cargo clippy -p velocitydm-slint
+  --all-targets -- -D warnings` runs the slint 1.18.1 compiler in
+  build.rs (a bad `.slint` edit fails the check) and type-checks the
+  generated property accessors against `src/main.rs`. CI: the three
+  Test jobs + Clippy.
+- **AppKit** (`macos-app/`, plain SwiftPM, no test target): the dev
+  sandbox has NO Swift toolchain — source review ONLY locally; the CI
+  job `macOS frontend (Swift + AppKit)` (`swift build` on macos-latest)
+  is the full witness.
+- Gate 0021 (2026-11-30) closed the §4 promotion-blocking gap register
+  across these trees (filename override everywhere, AppKit local
+  `.torrent` path + the magnet `rateLimitBps` top-level truth fix,
+  Win32 Enter-to-add/TAB + the paint-chrome cache). Runtime rows all
+  ride the owner's D5:A moment (`S12-PROMOTION-GATES.md` §3); the
+  trees ship in no release asset until their promotion gates.
+- Sandbox recycle note (2026-11-30, session 28): a recycled `target/`
+  makes the slint clippy a ~30-min cold build on 2 cores — background
+  `nohup` cargo processes get reaped between tool calls here; run it
+  in foreground chunks instead (cargo resumes from cached artifacts).
+
 ## LAN mode (S8-W1, gate 0018)
 
 The daemon's LAN mode (`--addr 0.0.0.0:port` or an explicit LAN IP)

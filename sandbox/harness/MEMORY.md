@@ -1877,3 +1877,92 @@ session reads this file first, then `ROADMAP.md`.
   postdating their tags; issue #5 commented with the D12/D13/D5:A
   record. The `v1.1.0 - roadmap` milestone stays OPEN (DHT/UDP/DASH/
   SAMPLE-AES/Safari/Flathub + S11/S12 tracking).
+
+## 2026-11-30 (session 27) — owner decision round 7: D5:A deferred a third time
+
+- **Round 7 (`harness/DECISIONS.md`)**: the owner answered only decision
+  #1 of the four presented — **D5:A defer for now** (third consecutive
+  defer: rounds 5, 6, 7). S9-W2 Apple lane, T1/T3 Windows VM and S10
+  Flathub were not addressed and keep their standing dispositions.
+- **Binding unchanged**: per-surface promotions stay owner-gated, no
+  CI-only substitution; the v1.2.0 train (7 frontend promotions + the
+  D12-bound arm64-v8a native-engine APK + its release.yml staging)
+  remains blocked on the single verification moment; the S8-W2 Android
+  §3.4 rows join it. ROADMAP S8 OPEN cell updated (re-deferred rounds
+  6 and 7); issue #5 commented with the round-7 record.
+- **No code changes** — harness-only commit (DECISIONS + ROADMAP +
+  MEMORY), pushed immediately per the push-after-every-commit
+  discipline. **CI witness: 16/16 ALL-GREEN first run at e0b50f3**
+  (all 8 required + all 8 preview jobs; harness-markdown-only diff, as
+  expected). No backup row (decision-only round, per the round-5
+  precedent). Push auth note: the prior sessions' `gitpush` alias/env
+  token did not survive the recycle — the push used the persistent
+  `.gh_token` file via a runtime credential helper (token never on the
+  command line); RUNBOOK's existing token-section still applies.
+- **Queue state**: still EMPTY. Every remaining roadmap item is
+  owner-gated (D5:A verification, S9-W2 Apple ID, T1/T3 VM, S10
+  Flathub account) or parked with a recorded disposition (B24 CocCoc
+  empirical path, B10–B15 observe-first). The next session again starts
+  from the owner's decisions.
+
+## 2026-11-30 (session 28) — S12 pre-gate gap register CLOSED under gate 0021 ("Continue with the next stage")
+
+- **The owner's directive, verbatim: "Continue with the next stage"**
+  (2026-11-30, in-chat, after round 7's D5:A defer). With every roadmap
+  lane owner-gated, the only agent-executable implementation work the
+  prepared plan names was the promotion-blocking gap register of
+  `docs/SPECS/S12-PROMOTION-GATES.md` §4 (owning step: "fix BEFORE each
+  remaining surface's gate") — six surface gaps across four open rows in
+  the three remaining preview trees, plus the folded G3b truth bug.
+- **C1 (7595cc8, spec-first)**: five-role panel on the spec — ATKR
+  PROCEED + FALS/REQ/INT/REL PWC, zero BLOCK, 20 findings ALL folded
+  (the notable ones: the per-row chip brush churn the naive cache
+  misses, GetFocus's KeyboardAndMouse module, the AppKit applyTheme
+  array + pinned add-bar widths, the RPC.md dead-options row, the
+  DESIGN-MATERIAL-YOU EDIT list, RUNBOOK preview-truth block, the
+  verbatim-directive MEMORY requirement). Assessment 0021 + spec
+  committed BEFORE any implementing commit.
+- **C2a Win32 (919eced + fixes)**: filename EDIT (created between limit
+  and Add so IsDialogMessage TAB order holds; url_w rewritten to the
+  376px chain), IsDialogMessageW loop + the IDOK add-bar-gated branch,
+  the Chrome cache (brushes keyed rt_gen/scheme incl. tertiary for
+  chips; fonts keyed DPI) replacing per-paint ×10 brushes + ×7 formats
+  + per-row chip brush. **Two evidence-then-fix rounds, both the same
+  class — windows-rs 0.62 API truths the Linux sandbox cannot check**:
+  run 46369096403 (IDOK is a MESSAGEBOX_RESULT newtype → `.0 as usize`;
+  IsDialogMessageW returns BOOL → `.as_bool()`), then the bdecf43 run
+  (clippy unnecessary_mut_passed — the MSG param accepts a shared
+  `&msg`). LESSON: for the win32 tree, write the windows-rs call shapes
+  exactly as the crate's docs page shows (`Param` receivers take shared
+  refs unless the fn demands `*mut`); the fmt-only local check cannot
+  catch type mismatches.
+- **C2b Slint (16c09e5)**: add-filename property + LineEdit + Rust
+  wiring; local witness FULL — clippy -D warnings clean, the slint
+  compiler in build.rs validated the markup. Cold-cache note: a
+  recycled target/ makes this a ~30-min build on 2 cores, and
+  background nohup cargo processes get reaped between tool calls here —
+  foreground chunks resume from cached artifacts (RUNBOOK-recorded).
+- **C2c AppKit (4bfc265)**: filenameField (themed, 140pt pinned,
+  quality/limit pinned 64pt so long values can't break the url>=560
+  floor — the REQ panel finding), the scheme-guarded local-.torrent
+  branch → top-level torrentPath (remote .torrent links stay HTTP
+  downloads — deliberately stricter than the in-process heuristic), and
+  the G3b truth fix: addTorrent(magnet:) now sends rateLimitBps
+  TOP-LEVEL — the old options-dict key was silently ignored by the
+  daemon, so EVERY AppKit magnet add dropped the limit while §1.1 said
+  Speed limit ✓. Source-review-only locally (no Swift toolchain —
+  documented boundary); swift-frontend job = the witness.
+- **Final witness: CI 16/16 ALL-GREEN at e73dd22** (8 required + 8
+  preview). C3 doc truth: gates doc §1.1 cells (URL entry Win32 note,
+  filename ✓ on all three, torrent-path Swift ✓, speed-limit magnet
+  note) + §4 all four rows CLOSED with SHAs; RPC.md addTorrent row
+  rewritten to the real top-level params; DESIGN-MATERIAL-YOU Win32
+  EDIT list updated; RUNBOOK gains the Win32/Slint/AppKit
+  preview-truth section; ROADMAP S12 cell gains the gap-register-closed
+  line; issue #16 commented.
+- **Queue state after the stage**: the S12 pre-gate register is now
+  EMPTY — the owner's D5:A runtime verification is the ONLY remaining
+  pre-promotion blocker on every surface (§5 gate order unchanged).
+  All other lanes stay owner-gated (S9-W2 Apple ID, T1/T3 VM, S10
+  Flathub) or parked (B24, B10–B15, Android promotion-lane UI items,
+  the §8-recorded in-process remote-.torrent wart).
