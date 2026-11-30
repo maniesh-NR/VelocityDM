@@ -65,7 +65,7 @@ Response: `{"jsonrpc":"2.0","id":1,"result":{...}}` or
 | `downloads.add` | `url`, `options` | `{id}` |
 | `downloads.addBatch` | `pattern`, `options` | `{ids}` (`urls` is an NMH-side input, expanded there) |
 | `batch.expand` | `pattern` | `{urls}` (dry expansion) |
-| `downloads.addTorrent` | `magnet` or `torrentPath`, `options` | `{id}` |
+| `downloads.addTorrent` | `magnet` or `torrentPath`, top-level `rateLimitBps`/`outDir`/`filePriorities` (no `options` object — the daemon reads these three from the top level; gate-0021 truth fix, the old AppKit `options` key was silently ignored) | `{id}` |
 | `torrents.files` | `magnet` or `torrentPath` | file list (pre-add inspection) |
 | `downloads.pause` | `id` | `true` |
 | `downloads.pauseAll` | — | `true` |

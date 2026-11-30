@@ -78,8 +78,11 @@ platform owns the interaction.
   200ms refresh, Direct2D vector chrome (FillRoundedRectangle geometry
   + solid brushes — no bitmaps), DirectWrite text, per-monitor-v2 DPI
   awareness, hit-tested drawn buttons for pause/resume/remove, native
-  EDITs for URL/quality/limit and the settings panel. Same
-  `config.json`/`ui.json` as the other frontends. `tls` is a feature
+  EDITs for URL/quality/limit/filename and the settings panel
+  (Enter-to-add + TAB traversal via IsDialogMessage; the paint chrome
+  — brushes + text formats — is cached per scheme/DPI/target, gate
+  0021). Same `config.json`/`ui.json` as the other frontends. `tls` is
+  a feature
   (default on; the dev sandbox type-checks `--no-default-features`
   because `ring` cannot cross-compile to msvc from Linux).
 - **Slint** (`crates/velocitydm-slint/`): workspace member, so the

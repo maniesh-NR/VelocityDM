@@ -11,11 +11,12 @@ the same stage. Promotion criteria baseline: `docs/DESIGN-MATERIAL-YOU.md`
 §"Promotion criteria" (five points); gate records: 0004/0005; tracker:
 issue #16.
 
-## 1. Parity matrices (grounded in the current sources, 2026-11-23; GTK3
-column added at the S12-lin2 close, 2026-11-24, grounded in `gtk3/src/`;
-SwiftUI column added at the S12-mac2 close, 2026-11-24, grounded in
-`macos-swiftui/Sources/` — the "Swift"/"Swift/AppKit" column remains the
-AppKit tree `macos-app/`)
+## 1. Parity matrices (grounded in the current sources, 2026-11-23;
+GTK3 column added at the S12-lin2 close, 2026-11-24, grounded in
+`gtk3/src/`; SwiftUI column added at the S12-mac2 close, 2026-11-24,
+grounded in `macos-swiftui/Sources/` — the "Swift"/"Swift/AppKit"
+column remains the AppKit tree `macos-app/`; Win32/Slint/Swift cells
+refreshed 2026-11-30 by gate 0021 — the §4 pre-gate gap fixes)
 
 Legend: ✓ = present in code today; ✗ = absent; ~ = partial/recorded gap.
 Reference surface = the shipped egui GUI (`crates/velocitydm/src/gui.rs`).
@@ -24,12 +25,12 @@ Reference surface = the shipped egui GUI (`crates/velocitydm/src/gui.rs`).
 
 | Capability | egui (ref) | Win32/D2D | Slint | Swift/AppKit | GTK3 | SwiftUI | Qt Quick | Android Views |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| URL entry | ✓ | ✓ (EDIT) | ✓ (LineEdit) | ✓ (NSTextField) | ✓ (Entry, Enter-to-add) | ✓ (TextField, Enter-to-add via `.onSubmit`) | ✓ (TextInput, Enter-to-add via `onAccepted`) | ✓ (AddDialog) |
-| Filename override | ✓ `add_filename` (dead field — no TextEdit binds it) | ✗ (gap) | ✗ (gap) | ✗ (gap) | ✓ (real Entry → `HttpOptions.filename`; closes the gap) | ✓ (real bound field → `options.filename`; closes the gap in this tree) | ✓ (real TextInput → `HttpOptions.filename`; closes the gap in this tree) | ✓ (name field) |
+| URL entry | ✓ | ✓ (EDIT, Enter-to-add + TAB traversal via IsDialogMessage — gate 0021) | ✓ (LineEdit) | ✓ (NSTextField, Enter-to-add on the URL field) | ✓ (Entry, Enter-to-add) | ✓ (TextField, Enter-to-add via `.onSubmit`) | ✓ (TextInput, Enter-to-add via `onAccepted`) | ✓ (AddDialog) |
+| Filename override | ✓ `add_filename` (dead field — no TextEdit binds it) | ✓ (real EDIT → `HttpOptions.filename`; closed by gate 0021, commit 919eced) | ✓ (real LineEdit → `HttpOptions.filename`; closed by gate 0021, commit 16c09e5) | ✓ (real bound field → `options.filename`; closed by gate 0021, commit 4bfc265 — the same commit fixed the magnet limit drop) | ✓ (real Entry → `HttpOptions.filename`; closes the gap) | ✓ (real bound field → `options.filename`; closes the gap in this tree) | ✓ (real TextInput → `HttpOptions.filename`; closes the gap in this tree) | ✓ (name field) |
 | Quality preset | ✓ ("best"…) | ✓ | ✓ | ✓ | ✓ (Entry, default "best") | ✓ (Entry, default "best") | ✓ (TextInput, default "best") | ✗ (add dialog exposes filename + limit only; the embedded engine SUPPORTS presets since S8-W2 — a promotion-lane UI item) |
-| Speed limit | ✓ | ✓ | ✓ | ✓ | ✓ (Entry, `parse_bytes`) | ✓ (Entry, `parseBytes`) | ✓ (TextInput, `parse_bytes`) | ✓ (limitBps) |
+| Speed limit | ✓ | ✓ | ✓ | ✓ (incl. magnet adds since gate 0021: `rateLimitBps` now top-level — the old `options` dict key was silently ignored by the daemon, so every AppKit magnet add dropped the limit while this cell said ✓) | ✓ (Entry, `parse_bytes`) | ✓ (Entry, `parseBytes`) | ✓ (TextInput, `parse_bytes`) | ✓ (limitBps) |
 | magnet: URL | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (→ top-level `magnet` param) | ✓ (→ `BtSpec::Magnet` in-process) | ✓ via VIEW/share intents → `downloads.addTorrent` (S8-W2; AddDialog keeps the http/https gate — typed-magnet entry is a promotion-lane UI gap) |
-| Local .torrent path | ✓ | ✓ | ✓ | ✗ (gap: magnet works, local paths do not) | ✓ (read → `TorrentBytes`) | ✓ (typed path field → top-level `torrentPath`; closes the gap in this tree) | ✓ (path/existing-file → `TorrentBytes` in-process) | ✗ (`content://` VIEW intents cannot reach the filesystem-path API; SAF copy-to-cache is future work — S8-W2 recorded non-goal) |
+| Local .torrent path | ✓ | ✓ | ✓ | ✓ (scheme-guarded URL-field branch → top-level `torrentPath`; closed by gate 0021, commit 4bfc265 — remote `.torrent` links stay HTTP downloads, deliberately stricter than the in-process heuristic) | ✓ (read → `TorrentBytes`) | ✓ (typed path field → top-level `torrentPath`; closes the gap in this tree) | ✓ (path/existing-file → `TorrentBytes` in-process) | ✗ (`content://` VIEW intents cannot reach the filesystem-path API; SAF copy-to-cache is future work — S8-W2 recorded non-goal) |
 | VIEW intent auto-add | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ✓ |
 
 ### 1.2 Task list + actions
@@ -162,10 +163,10 @@ these steps (honest boundary: no displays, no devices here).
 
 | Gap | Surface | Status at preparation | Owning step |
 | --- | --- | --- | --- |
-| Filename override in add dialog | Win32, Slint, Swift | **CLOSED by GTK3** 2026-11-24 (real Entry → `HttpOptions.filename`, `gtk3/src/main.rs`); **closed in the S12-mac2 SwiftUI tree** 2026-11-24 (real bound field → `options.filename`, `macos-swiftui/Sources/VelocityDMSwiftUIApp/RpcClient.swift`); **closed in the S12-lin3 Qt tree** 2026-11-25 (real TextInput → `HttpOptions.filename`, `qt/src/app_model.rs`); Win32/Slint still absent, and the AppKit tree still carries the gap (its promotion owns it) — the egui reference's ✓ is a dead field (no TextEdit binds `add_filename`) | fix BEFORE each remaining surface's gate (parity criterion 3) |
-| Local .torrent path add | Swift | **closed in the S12-mac2 SwiftUI tree** 2026-11-24 (typed path field → top-level `torrentPath`, `macos-swiftui/Sources/VelocityDMSwiftUIApp/RpcClient.swift`); macos-app still carries both gaps (its promotion owns them — magnet works there, local paths do not) | fix before the AppKit gate |
-| Enter-to-add + TAB traversal | Win32 | still absent | fix before the Win32 gate |
-| Per-paint brush/text-format churn | Win32 | still present | cache on retheme; fix before the Win32 gate |
+| Filename override in add dialog | Win32, Slint, Swift | **CLOSED 2026-11-30 (gate 0021, spec `docs/SPECS/S12-PROMOTION-GAP-FIXES.md`)** in all three trees: Win32 EDIT + layout chain + `HttpOptions.filename` wiring (919eced + the bdecf43/e73dd22 clippy fixes), Slint LineEdit + `add-filename` property (16c09e5), AppKit filenameField + `RpcClient.add` filename param (4bfc265 — the same commit carried the G3b magnet-limit truth fix); the earlier per-tree closures by GTK3/SwiftUI/Qt stand; Win32/Slint/AppKit runtime rows ride the D5:A moment | DONE — fixed before the gates; parity criterion 3 now green on every surface |
+| Local .torrent path add | Swift | **CLOSED 2026-11-30 (gate 0021)** in the AppKit tree: the scheme-guarded URL-field branch (`!contains("://")` && `.torrent` suffix or fileExists) → top-level `torrentPath` (4bfc265); remote `.torrent` links deliberately stay HTTP downloads (stricter than the in-process heuristic — the sibling win32/slint/gtk3 wart is recorded out-of-scope in the spec §8); the earlier SwiftUI-tree closure stands | DONE — fixed before the gate |
+| Enter-to-add + TAB traversal | Win32 | **CLOSED 2026-11-30 (gate 0021)**: `IsDialogMessageW` message loop (TAB order = creation order: add bar → header → settings) + the `IDOK` branch that adds only when focus is in the add bar (919eced + bdecf43/e73dd22); Enter in settings never adds, Space still clicks buttons | DONE — fixed before the gate |
+| Per-paint brush/text-format churn | Win32 | **CLOSED 2026-11-30 (gate 0021)**: the `Chrome` cache — brushes keyed (render-target generation, scheme pair) including the per-row STATE-CHIP brushes (the gate-panel finding that the original 10-brush cache left per-row churn), fonts keyed DPI scale (919eced) — replaces the per-paint `make_brushes` ×10 + per-call `text_format` ×7 + per-row chip brush | DONE — fixed before the gate |
 | Stale rows on daemon death | Swift | fixed in source 2026-11-24 (banner "daemon unreachable — rows stale" + frozen rows + 2 s recovery probe; compile witness CI swift-frontend) | runtime rows at the D5:A verification moment |
 | SSE wiring (replace 200 ms poll) | Swift | DONE 2026-11-24 (gate 0010: spec `S12-SSE-WIRING.md` + implementation a0f801f, CI 11/11 green incl. swift-frontend) | runtime verification rides the D5:A moment; precedes the per-surface promotions |
 | Release-mode APK size delta | Android | record at gate (debug was 6.6 MB vs 10.5 MB Compose) | measurement at the Android gate |
