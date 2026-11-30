@@ -50,16 +50,21 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: rustup default stable
       - run: rustup target add x86_64-unknown-linux-musl
-      # libfontconfig1-dev + pkg-config: the workspace builds velocitydm-slint
-      # (a root-workspace member since S12-lin2, gate 0012) whose
-      # yeslogic-fontconfig-sys build script needs the dev headers — same
-      # provisioning as every ci.yml job that builds slint. Caught by the
-      # v1.1.0 tag cut (first release build since slint joined).
+      # libfontconfig1-dev + pkg-config: the gnu whole-workspace build compiles
+      # velocitydm-slint (a root-workspace member since S12-lin2, gate 0012)
+      # whose yeslogic-fontconfig-sys build script needs them — same
+      # provisioning as every ci.yml job that builds slint. Explicit here so
+      # a runner-image package drop cannot silently break the release build.
       - run: sudo apt-get update -y && sudo apt-get install -y musl-tools libfontconfig1-dev pkg-config
       - name: build (gnu, full GUI)
         run: cargo build --release
+      # -p velocitydm -p velocitydm-nmh: build ONLY the shipped bins. Slint
+      # (a root-workspace member the musl tar never stages) needs fontconfig
+      # via pkg-config, and pkg-config refuses cross-compilation to musl
+      # without a sysroot — the gnu build above stays whole-workspace as the
+      # slint compile witness. Caught by the v1.1.0 tag cut.
       - name: build (musl, full GUI)
-        run: cargo build --release --target x86_64-unknown-linux-musl
+        run: cargo build --release --target x86_64-unknown-linux-musl -p velocitydm -p velocitydm-nmh
       - name: package
         run: |
           V=${{ needs.ver.outputs.version }}
