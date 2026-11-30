@@ -934,7 +934,7 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "vdm-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "aes",
  "hex",
@@ -950,7 +950,7 @@ dependencies = [
 
 [[package]]
 name = "vdm-md3"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "vdm-rpc"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "hex",
  "serde",

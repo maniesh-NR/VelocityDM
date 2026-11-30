@@ -50,7 +50,12 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: rustup default stable
       - run: rustup target add x86_64-unknown-linux-musl
-      - run: sudo apt-get update -y && sudo apt-get install -y musl-tools
+      # libfontconfig1-dev + pkg-config: the workspace builds velocitydm-slint
+      # (a root-workspace member since S12-lin2, gate 0012) whose
+      # yeslogic-fontconfig-sys build script needs the dev headers — same
+      # provisioning as every ci.yml job that builds slint. Caught by the
+      # v1.1.0 tag cut (first release build since slint joined).
+      - run: sudo apt-get update -y && sudo apt-get install -y musl-tools libfontconfig1-dev pkg-config
       - name: build (gnu, full GUI)
         run: cargo build --release
       - name: build (musl, full GUI)
@@ -193,9 +198,14 @@ jobs:
                 echo "::warning::no osxcross clang found for ${t}; cc crate falls back"
               fi
             done
-            (cargo build --release --target aarch64-apple-darwin) || \
+          # -p velocitydm -p velocitydm-nmh: build ONLY the shipped bins. The
+          # osxcross container rustc (1.89) is below slint 1.18 MSRV (1.92),
+          # and a whole-workspace build would compile velocitydm-slint — a
+          # member the darwin packaging never stages. Caught by the v1.1.0 tag
+          # cut (first release build since slint joined the workspace).
+            (cargo build --release --target aarch64-apple-darwin -p velocitydm -p velocitydm-nmh) || \
               echo "::warning::aarch64-apple-darwin build failed; shipping x64 only"
-            cargo build --release --target x86_64-apple-darwin
+            cargo build --release --target x86_64-apple-darwin -p velocitydm -p velocitydm-nmh
           '
       - name: package
         run: |
