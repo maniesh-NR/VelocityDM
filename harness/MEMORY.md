@@ -1877,3 +1877,25 @@ session reads this file first, then `ROADMAP.md`.
   postdating their tags; issue #5 commented with the D12/D13/D5:A
   record. The `v1.1.0 - roadmap` milestone stays OPEN (DHT/UDP/DASH/
   SAMPLE-AES/Safari/Flathub + S11/S12 tracking).
+
+## 2026-11-30 (session 27) — owner decision round 7: D5:A deferred a third time
+
+- **Round 7 (`harness/DECISIONS.md`)**: the owner answered only decision
+  #1 of the four presented — **D5:A defer for now** (third consecutive
+  defer: rounds 5, 6, 7). S9-W2 Apple lane, T1/T3 Windows VM and S10
+  Flathub were not addressed and keep their standing dispositions.
+- **Binding unchanged**: per-surface promotions stay owner-gated, no
+  CI-only substitution; the v1.2.0 train (7 frontend promotions + the
+  D12-bound arm64-v8a native-engine APK + its release.yml staging)
+  remains blocked on the single verification moment; the S8-W2 Android
+  §3.4 rows join it. ROADMAP S8 OPEN cell updated (re-deferred rounds
+  6 and 7); issue #5 commented with the round-7 record.
+- **No code changes** — harness-only commit (DECISIONS + ROADMAP +
+  MEMORY), pushed immediately per the push-after-every-commit
+  discipline. No backup row (decision-only round, per the round-5
+  precedent).
+- **Queue state**: still EMPTY. Every remaining roadmap item is
+  owner-gated (D5:A verification, S9-W2 Apple ID, T1/T3 VM, S10
+  Flathub account) or parked with a recorded disposition (B24 CocCoc
+  empirical path, B10–B15 observe-first). The next session again starts
+  from the owner's decisions.

@@ -114,3 +114,16 @@ deferred/open status.
 Future rounds: the owner may answer by code ("D1:C, rest default");
 unanswered items keep the menu's marked defaults. This ledger is the
 source of truth after context loss; the chat menu is the interface.
+
+## Round 7 — answered in-chat 2026-11-30 (session 27): "decision #1: defer for now"
+
+After the v1.1.0 train shipped (session 26), the autonomous queue is
+empty and every remaining roadmap item is owner-gated. The owner was
+presented the four open decisions (D5:A verification, S9-W2 Apple
+lane, T1/T3 Windows VM, S10 Flathub); only #1 was answered. The other
+three keep their deferred/open status from rounds 5–6.
+
+| ID | Decision | Answer | Binding |
+| --- | --- | --- | --- |
+| D5x | D5:A owner runtime-verification timing (re-presented as decision #1, the master gate) | **defer for now** | Third consecutive defer (rounds 5, 6, 7). Per-surface promotions stay gated on the owner exactly as bound in round 1; no CI-only substitution is authorized. The v1.2.0 train (all 7 frontend promotions + the D12-bound arm64-v8a native-engine APK + its release.yml staging) remains blocked on this one verification moment. The S8-W2 Android on-device rows (S12-PROMOTION-GATES §3.4) join the same moment, as bound in round 6. |
+| — | S9-W2 Apple lane (owner Apple ID), T1/T3 Windows VM, S10 Flathub account | *not addressed* | Keep their standing dispositions: S9-W2 open (never CI-substituted per D5x), T1/T3 deferred per D4:B/D4x, S10 PENDING per S10x. |
