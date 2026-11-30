@@ -97,3 +97,20 @@ binds a release-train shape.
 Future rounds: the owner may answer by code ("D1:C, rest default");
 unanswered items keep the menu's marked defaults. This ledger is the
 source of truth after context loss; the chat menu is the interface.
+
+## Round 6 — answered in-chat 2026-11-30 (session 26): "1. defer; 2. v1.2.0 release should ship the arm64-v8a native-engine APK asset; 3. cut v1.1.0 now"
+
+The owner was presented the five open owner-gated items after the S8-W2
+close emptied the autonomous queue. Three answers below; the S9-W2 Apple
+lane, T1/T3 Windows VM and S10 Flathub were not addressed and keep their
+deferred/open status.
+
+| ID | Decision | Answer | Binding |
+| --- | --- | --- | --- |
+| D5x | D5:A owner runtime-verification timing (re-presented) | **defer for now** | Per-surface promotions stay gated on the owner exactly as bound in round 1 and re-affirmed in round 5; no CI-only substitution is authorized. The S8-W2 Android on-device rows (S12-PROMOTION-GATES §3.4) join the same verification moment. |
+| D12 | v1.2.0 Android release-packaging decision (the precondition the S8-W2 close recorded) | **ship the arm64-v8a native-engine APK asset** | The v1.2.0 promotion train ships the arm64-v8a APK WITH `libvdm_jni.so` — `release.yml`'s android job gains the arm64 cross-compile + `-PvdmNativeLibDir` jniLibs staging (mirroring the `android-native-engine` preview job) at the promotion gate. This resolves the *decision*, not the *implementation*: the release.yml change still lands in the same commit as the v1.2.0 Android promotion gate record, and the promotion itself still waits on D5:A. v1.1.0 android assets stay engine-less (plain-gradle, fail-loud banner). |
+| D13 | v1.1.0 release-train execution timing | **cut now (2026-11-30)** | Six-tag train (`v1.1.0` + `-linux`/`-windows`/`-macos`/`-android`/`-extensions`) cut at the round-6 HEAD per the D6:B shape (core + engine + extensions; no per-surface frontend promotions). Requires the deliberate narrowing of tag ruleset 27298722 (`refs/tags/v*` → `refs/tags/v1.0.0*`): the frozen v1.0.0-family tags keep creation+update protection, while NEW train tags become creatable — authorized by this directive, recorded in RUNBOOK. The v1.1.0 android APK is the engine-less plain-gradle build; its release notes say so plainly. versionCode 1→2 / versionName 1.0.0→1.1.0 is train hygiene (clean upgrade path from the frozen v1.0.0 APK), not a packaging-mode change — the gate-0005 freeze is honored in its substance. |
+
+Future rounds: the owner may answer by code ("D1:C, rest default");
+unanswered items keep the menu's marked defaults. This ledger is the
+source of truth after context loss; the chat menu is the interface.
