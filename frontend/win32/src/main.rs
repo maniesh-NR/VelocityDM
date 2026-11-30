@@ -1586,7 +1586,7 @@ fn main() -> std::process::ExitCode {
             // standard TAB traversal (creation order: add bar → header
             // → settings) and routes Enter as WM_COMMAND/IDOK (handled
             // in wndproc — add-bar fields only).
-            if !IsDialogMessageW(hwnd, &mut msg).as_bool() {
+            if !IsDialogMessageW(hwnd, &msg).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
