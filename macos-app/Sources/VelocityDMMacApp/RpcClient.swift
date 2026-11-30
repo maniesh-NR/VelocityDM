@@ -198,10 +198,11 @@ final class RpcClient {
         }
     }
 
-    func add(url: String, quality: String?, limitBps: UInt64?, completion: @escaping (Result<UInt64, RpcError>) -> Void) {
+    func add(url: String, quality: String?, limitBps: UInt64?, filename: String?, completion: @escaping (Result<UInt64, RpcError>) -> Void) {
         var options: [String: Any] = [:]
         if let q = quality, !q.isEmpty { options["quality"] = q }
         if let l = limitBps, l > 0 { options["rateLimitBps"] = l }
+        if let f = filename, !f.isEmpty { options["filename"] = f }
         call("downloads.add", params: ["url": url, "options": options]) { [weak self] res in
             guard let self = self else { return }
             switch res {
@@ -217,8 +218,33 @@ final class RpcClient {
         }
     }
 
-    func addTorrent(magnet: String, completion: @escaping (Result<UInt64, RpcError>) -> Void) {
-        call("downloads.addTorrent", params: ["magnet": magnet, "options": [:]]) { res in
+    /// `rateLimitBps` is a TOP-LEVEL addTorrent param — the daemon reads
+    /// it there (the old `options: [:]` key was silently ignored, which
+    /// dropped the limit for every magnet add; gate 0021, spec §4).
+    func addTorrent(magnet: String, limitBps: UInt64?, completion: @escaping (Result<UInt64, RpcError>) -> Void) {
+        var params: [String: Any] = ["magnet": magnet]
+        if let l = limitBps, l > 0 { params["rateLimitBps"] = l }
+        call("downloads.addTorrent", params: params) { res in
+            switch res {
+            case .failure(let e): completion(.failure(e))
+            case .success(let r):
+                if let dict = r as? [String: Any], let id = dict["id"] as? UInt64 {
+                    completion(.success(id))
+                } else {
+                    completion(.failure(.malformed("no id in addTorrent result")))
+                }
+            }
+        }
+    }
+
+    /// Local .torrent path add — `torrentPath` is a TOP-LEVEL daemon
+    /// param (mirrors the SwiftUI copy). The path comes only from the
+    /// explicit URL-field action; failures surface verbatim (no silent
+    /// fallback, no magnet rewrite of a failed path add).
+    func addTorrent(path: String, limitBps: UInt64?, completion: @escaping (Result<UInt64, RpcError>) -> Void) {
+        var params: [String: Any] = ["torrentPath": path]
+        if let l = limitBps, l > 0 { params["rateLimitBps"] = l }
+        call("downloads.addTorrent", params: params) { res in
             switch res {
             case .failure(let e): completion(.failure(e))
             case .success(let r):

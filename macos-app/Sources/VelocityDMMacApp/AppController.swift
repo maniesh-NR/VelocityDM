@@ -27,6 +27,7 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
     private let urlField = NSTextField()
     private let qualityField = NSTextField()
     private let limitField = NSTextField()
+    private let filenameField = NSTextField()
     private let seedButton = NSButton()
     private let darkButton = NSButton()
     private let settingsButton = NSButton()
@@ -151,12 +152,15 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
         setupInput(urlField, placeholder: "Paste a URL, magnet: or path to .torrent")
         setupInput(qualityField, placeholder: "best")
         setupInput(limitField, placeholder: "off")
+        setupInput(filenameField, placeholder: "filename (optional)")
         urlField.translatesAutoresizingMaskIntoConstraints = false
         qualityField.translatesAutoresizingMaskIntoConstraints = false
         limitField.translatesAutoresizingMaskIntoConstraints = false
+        filenameField.translatesAutoresizingMaskIntoConstraints = false
         addBar.addArrangedSubview(urlField)
         addBar.addArrangedSubview(qualityField)
         addBar.addArrangedSubview(limitField)
+        addBar.addArrangedSubview(filenameField)
         let addButton = NSButton()
         configureButton(addButton, title: "Add") { [weak self] in
             self?.addDownload()
@@ -167,6 +171,11 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
             addBar.leadingAnchor.constraint(equalTo: rootStack.leadingAnchor),
             addBar.trailingAnchor.constraint(equalTo: rootStack.trailingAnchor),
             urlField.widthAnchor.constraint(greaterThanOrEqualToConstant: 560),
+            // Pinned so long typed values can never grow the stack past
+            // the add bar and break the url floor (gate-0021 REQ finding).
+            qualityField.widthAnchor.constraint(equalToConstant: 64),
+            limitField.widthAnchor.constraint(equalToConstant: 64),
+            filenameField.widthAnchor.constraint(equalToConstant: 140),
         ])
 
         // Table
@@ -386,8 +395,9 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
         let url = urlField.stringValue.trimmingCharacters(in: .whitespaces)
         guard !url.isEmpty else { return }
         let limit = String.parseBytes(limitField.stringValue) ?? 0
+        let filename = filenameField.stringValue.trimmingCharacters(in: .whitespaces)
         if url.hasPrefix("magnet:") {
-            rpc.addTorrent(magnet: url) { [weak self] result in
+            rpc.addTorrent(magnet: url, limitBps: limit) { [weak self] result in
                 if case .failure(let e) = result {
                     self?.urlField.stringValue = "! \(e)"
                 } else {
@@ -396,7 +406,28 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
             }
             return
         }
-        rpc.add(url: url, quality: qualityField.stringValue, limitBps: limit) { [weak self] result in
+        // Local .torrent path (gate 0021, spec §3): the scheme guard
+        // keeps a remote https://…​.torrent link on the HTTP-download
+        // path instead of a doomed local read — deliberately stricter
+        // than the in-process frontends' heuristic.
+        if !url.contains("://")
+            && (url.hasSuffix(".torrent") || FileManager.default.fileExists(atPath: url))
+        {
+            rpc.addTorrent(path: url, limitBps: limit) { [weak self] result in
+                if case .failure(let e) = result {
+                    self?.urlField.stringValue = "! \(e)"
+                } else {
+                    self?.urlField.stringValue = ""
+                }
+            }
+            return
+        }
+        rpc.add(
+            url: url,
+            quality: qualityField.stringValue,
+            limitBps: limit,
+            filename: filename.isEmpty ? nil : filename
+        ) { [weak self] result in
             switch result {
             case .failure(let e):
                 self?.urlField.stringValue = "! \(e)"
@@ -515,7 +546,7 @@ final class AppController: NSObject, NSTableViewDataSource, NSTableViewDelegate 
             b.contentTintColor = .md3(s.onSecondaryContainer)
             b.layer?.backgroundColor = CGColor.md3(s.secondaryContainer)
         }
-        for f in [urlField, qualityField, limitField, dirField, connField, maxActiveField, glimitField, proxyField, stopStartField, stopEndField] {
+        for f in [urlField, qualityField, limitField, filenameField, dirField, connField, maxActiveField, glimitField, proxyField, stopStartField, stopEndField] {
             f.backgroundColor = .md3(s.surfaceContainerHigh)
             f.textColor = .md3(s.onSurface)
             f.wantsLayer = true
