@@ -1319,8 +1319,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             // add bar (URL/quality/limit/filename or the Add button);
             // Enter in the settings panel never adds — Space still
             // clicks a focused button. IDOK (1) cannot collide with the
-            // 101+ control IDs.
-            if id == IDOK as usize {
+            // 101+ control IDs. (windows-rs 0.62: IDOK is a
+            // MESSAGEBOX_RESULT newtype, hence the .0.)
+            if id == IDOK.0 as usize {
                 let focus = unsafe { GetFocus() };
                 if !focus.0.is_null() {
                     let cid = unsafe { GetDlgCtrlID(focus) } as usize;
@@ -1585,7 +1586,7 @@ fn main() -> std::process::ExitCode {
             // standard TAB traversal (creation order: add bar → header
             // → settings) and routes Enter as WM_COMMAND/IDOK (handled
             // in wndproc — add-bar fields only).
-            if !IsDialogMessageW(hwnd, &mut msg) {
+            if !IsDialogMessageW(hwnd, &mut msg).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
