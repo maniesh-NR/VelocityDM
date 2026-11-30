@@ -5,8 +5,11 @@
 //! chrome via Direct2D (rounded cards, chips, tonal buttons, progress
 //! bars — geometry + brushes, no bitmaps), DirectWrite text, native
 //! EDIT/BUTTON children for input (platform-standard interaction is the
-//! OS-specific layer), and the shared Rust core in-process (engine +
-//! JSON-RPC server) exactly like the daemon and the other frontends.
+//! OS-specific layer) with IsDialogMessage-based TAB traversal +
+//! Enter-to-add in the message loop, and the shared Rust core in-process
+//! (engine + JSON-RPC server) exactly like the daemon and the other
+//! frontends. Paint chrome (brushes + text formats) is cached per
+//! scheme/DPI/render-target — never rebuilt per frame.
 //! Colors come from the shared `vdm-md3` token engine.
 //!
 //! Windows 7 ships the headless payload by design; this frontend
@@ -47,13 +50,14 @@ use windows::Win32::UI::Controls::WC_BUTTON;
 use windows::Win32::UI::HiDpi::{
     GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW, PostQuitMessage,
-    RegisterClassW, SendMessageW, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow,
-    TranslateMessage, BN_CLICKED, BS_AUTOCHECKBOX, BS_PUSHBUTTON, CW_USEDEFAULT, MSG,
-    SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND,
-    WM_DESTROY, WM_LBUTTONDOWN, WM_PAINT, WM_SIZE, WM_TIMER, WNDCLASSW, WNDPROC, WS_CHILD,
-    WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetDlgCtrlID, GetMessageW,
+    IsDialogMessageW, PostQuitMessage, RegisterClassW, SendMessageW, SetTimer, SetWindowPos,
+    SetWindowTextW, ShowWindow, TranslateMessage, BN_CLICKED, BS_AUTOCHECKBOX, BS_PUSHBUTTON,
+    CW_USEDEFAULT, IDOK, MSG, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOW, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_LBUTTONDOWN, WM_PAINT, WM_SIZE, WM_TIMER, WNDCLASSW,
+    WNDPROC, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
 };
 
 // ---------------------------------------------------------------------------
@@ -75,6 +79,7 @@ const REFRESH_MILLIS: u32 = 200;
 const IDC_EDIT_URL: usize = 101;
 const IDC_EDIT_QUALITY: usize = 102;
 const IDC_EDIT_LIMIT: usize = 103;
+const IDC_EDIT_FILENAME: usize = 117;
 const IDC_BTN_ADD: usize = 104;
 const IDC_BTN_SETTINGS: usize = 105;
 const IDC_BTN_SEED: usize = 106;
@@ -115,6 +120,10 @@ struct D2d {
     factory: ID2D1Factory,
     dwrite: IDWriteFactory,
     rt: Option<ID2D1HwndRenderTarget>,
+    /// Bumped on every render-target (re)creation — cached target-bound
+    /// brushes (Chrome) key on it so a device-loss recreation can never
+    /// serve stale brushes (spec S12-PROMOTION-GAP-FIXES §6.1).
+    rt_gen: u32,
 }
 
 impl D2d {
@@ -127,6 +136,7 @@ impl D2d {
             factory,
             dwrite,
             rt: None,
+            rt_gen: 0,
         })
     }
 
@@ -155,6 +165,7 @@ impl D2d {
             let rt: ID2D1HwndRenderTarget =
                 unsafe { self.factory.CreateHwndRenderTarget(&props, &hwnd_props)? };
             self.rt = Some(rt);
+            self.rt_gen = self.rt_gen.wrapping_add(1);
         }
         Ok(())
     }
@@ -275,6 +286,7 @@ struct App {
     edit_url: HWND,
     edit_quality: HWND,
     edit_limit: HWND,
+    edit_filename: HWND,
     edit_dir: HWND,
     edit_conn: HWND,
     edit_max_active: HWND,
@@ -301,6 +313,7 @@ enum Zone {
 struct WndData {
     app: App,
     d2d: D2d,
+    chrome: Chrome,
 }
 
 thread_local! {
@@ -498,7 +511,9 @@ fn layout_children(app: &App, rc: &windows::Win32::Foundation::RECT) {
     let s = |v: f32| (v * app.dpi / 96.0) as i32;
     let width = rc.right - rc.left;
     let y0 = HEADER_H + if app.show_settings { SETTINGS_H } else { 0.0 };
-    let url_w = width - s(60.0 + 64.0 + 8.0 + 64.0 + 8.0 + 72.0 + 8.0 + PAD);
+    // Add bar: [url stretches][8][quality 64][8][limit 64][8][filename
+    // 120][8][Add 72] + 8 trailing + PAD — url_w absorbs the rest.
+    let url_w = width - s(376.0);
     place(app.edit_url, s(PAD), s(y0 + 10.0), url_w, s(24.0));
     place(
         app.edit_quality,
@@ -515,8 +530,15 @@ fn layout_children(app: &App, rc: &windows::Win32::Foundation::RECT) {
         s(24.0),
     );
     place(
-        app.btn_add,
+        app.edit_filename,
         s(PAD) + url_w + s(152.0),
+        s(y0 + 10.0),
+        s(120.0),
+        s(24.0),
+    );
+    place(
+        app.btn_add,
+        s(PAD) + url_w + s(280.0),
         s(y0 + 8.0),
         s(72.0),
         s(28.0),
@@ -639,6 +661,8 @@ fn add_download(app: &mut App) {
     }
     let limit = vdm_core::util::parse_bytes(&get_text(app.edit_limit)).unwrap_or(0);
     let quality = get_text(app.edit_quality);
+    let filename = get_text(app.edit_filename);
+    let filename = filename.trim().to_string();
     let mut err = None;
     if url.starts_with("magnet:") {
         match vdm_core::bt::Magnet::parse(&url) {
@@ -665,6 +689,11 @@ fn add_download(app: &mut App) {
         let opts = HttpOptions {
             quality: quality.trim().to_string(),
             rate_limit_bps: limit,
+            filename: if filename.is_empty() {
+                None
+            } else {
+                Some(filename)
+            },
             ..Default::default()
         };
         if let Err(e) = app.engine.add_download(&url, opts) {
@@ -728,25 +757,60 @@ fn paint(data: &mut WndData, hwnd: HWND) {
         None => return,
     };
     let scheme = data.app.scheme;
+    let k = data.app.dpi / 96.0;
+
+    // Cached chrome (spec §6): brushes rebuild only when the render
+    // target is recreated (rt_gen — brushes are target-bound) or the
+    // scheme pair changes; formats rebuild only when the DPI scale
+    // changes (factory-scoped, survive target recreation).
+    let gen = data.d2d.rt_gen;
+    let seed = data.app.prefs.seed;
+    let dark = data.app.prefs.dark;
+    if data.chrome.brushes.is_none()
+        || data.chrome.brush_gen != gen
+        || data.chrome.brush_seed != seed
+        || data.chrome.brush_dark != dark
+    {
+        match make_brushes(&data.d2d, &scheme) {
+            Some(b) => {
+                data.chrome.brushes = Some(b);
+                data.chrome.brush_gen = gen;
+                data.chrome.brush_seed = seed;
+                data.chrome.brush_dark = dark;
+            }
+            None => {
+                data.d2d.reset_target();
+                return;
+            }
+        }
+    }
+    if data.chrome.fonts.is_none() || data.chrome.font_key != k {
+        match Fonts::make(&data.d2d, k) {
+            Some(f) => {
+                data.chrome.fonts = Some(f);
+                data.chrome.font_key = k;
+            }
+            None => return,
+        }
+    }
+    // Clone-out (spec §6.3): draw_cards takes &mut WndData (it pushes
+    // zones), so the cached COM handles are AddRef-cloned into locals.
+    let (Some(brushes), Some(fonts)) = (data.chrome.brushes.clone(), data.chrome.fonts.clone())
+    else {
+        return;
+    };
+
     unsafe {
         rt.BeginDraw();
         rt.Clear(Some(&col(scheme.surface)));
     }
 
-    let brushes = match make_brushes(&data.d2d, &scheme) {
-        Some(b) => b,
-        None => {
-            data.d2d.reset_target();
-            return;
-        }
-    };
     data.app.zones.clear();
-    draw_header(data, &rt, &rc, &brushes);
+    draw_header(data, &rt, &rc, &brushes, &fonts);
     if data.app.show_settings {
-        let k = data.app.dpi / 96.0;
-        draw_settings_back(&data.d2d, &rt, &rc, &brushes, k);
+        draw_settings_back(&data.d2d, &rt, &rc, &brushes, k, &fonts);
     }
-    draw_cards(data, &rt, &rc, &brushes);
+    draw_cards(data, &rt, &rc, &brushes, &fonts);
 
     let hr = unsafe { rt.EndDraw(None, None) };
     if hr.is_err() {
@@ -754,8 +818,10 @@ fn paint(data: &mut WndData, hwnd: HWND) {
     }
 }
 
+#[derive(Clone)]
 struct Brushes {
     primary: ID2D1SolidColorBrush,
+    tertiary: ID2D1SolidColorBrush,
     sec_container: ID2D1SolidColorBrush,
     on_sec_container: ID2D1SolidColorBrush,
     card: ID2D1SolidColorBrush,
@@ -770,6 +836,7 @@ struct Brushes {
 fn make_brushes(d2d: &D2d, s: &vdm_md3::Scheme) -> Option<Brushes> {
     Some(Brushes {
         primary: d2d.brush(col(s.primary)).ok()?,
+        tertiary: d2d.brush(col(s.tertiary)).ok()?,
         sec_container: d2d.brush(col(s.secondary_container)).ok()?,
         on_sec_container: d2d.brush(col(s.on_secondary_container)).ok()?,
         card: d2d.brush(col(s.surface_container)).ok()?,
@@ -782,24 +849,67 @@ fn make_brushes(d2d: &D2d, s: &vdm_md3::Scheme) -> Option<Brushes> {
     })
 }
 
+/// The seven text formats the paint path needs, built once per DPI
+/// scale (factory-scoped — they survive render-target recreation).
+/// Mirrors the exact (size, weight) pairs the per-paint calls used.
+#[derive(Clone)]
+struct Fonts {
+    /// 20k bold — header app name.
+    title: IDWriteTextFormat,
+    /// 16k bold — settings heading.
+    heading: IDWriteTextFormat,
+    /// 14k bold — card title line.
+    card_name: IDWriteTextFormat,
+    /// 12k regular — header speed, card stats/buttons, error line.
+    dim: IDWriteTextFormat,
+    /// 11k bold — state chip.
+    chip: IDWriteTextFormat,
+    /// 11k regular — settings hint labels.
+    label: IDWriteTextFormat,
+    /// 16k regular — empty-list hint.
+    empty: IDWriteTextFormat,
+}
+
+impl Fonts {
+    fn make(d2d: &D2d, k: f32) -> Option<Fonts> {
+        Some(Fonts {
+            title: d2d.text_format(20.0 * k, true).ok()?,
+            heading: d2d.text_format(16.0 * k, true).ok()?,
+            card_name: d2d.text_format(14.0 * k, true).ok()?,
+            dim: d2d.text_format(12.0 * k, false).ok()?,
+            chip: d2d.text_format(11.0 * k, true).ok()?,
+            label: d2d.text_format(11.0 * k, false).ok()?,
+            empty: d2d.text_format(16.0 * k, false).ok()?,
+        })
+    }
+}
+
+/// Cached paint chrome (gate 0021, spec §6.2): replaces the per-paint
+/// brush/text-format churn (and the per-row chip brush) with builds
+/// keyed on (render-target generation, scheme pair) and (DPI scale).
+#[derive(Default)]
+struct Chrome {
+    brush_gen: u32,
+    brush_seed: u32,
+    brush_dark: bool,
+    brushes: Option<Brushes>,
+    font_key: f32,
+    fonts: Option<Fonts>,
+}
+
 fn draw_header(
     data: &WndData,
     rt: &ID2D1HwndRenderTarget,
     rc: &windows::Win32::Foundation::RECT,
     b: &Brushes,
+    f: &Fonts,
 ) {
     let k = data.app.dpi / 96.0;
     let px = |v: f32| v * k;
-    let Ok(title) = data.d2d.text_format(20.0 * k, true) else {
-        return;
-    };
-    let Ok(dim) = data.d2d.text_format(12.0 * k, false) else {
-        return;
-    };
     data.d2d.text(
         rt,
         "VelocityDM",
-        &title,
+        &f.title,
         rectf(px(PAD), px(16.0), px(240.0), px(HEADER_H)),
         &b.primary,
     );
@@ -812,7 +922,7 @@ fn draw_header(
     data.d2d.text(
         rt,
         &speed_txt,
-        &dim,
+        &f.dim,
         rectf(wpx - px(200.0), px(20.0), wpx - px(PAD), px(HEADER_H)),
         &b.on_surface_variant,
     );
@@ -824,6 +934,7 @@ fn draw_settings_back(
     rc: &windows::Win32::Foundation::RECT,
     b: &Brushes,
     k: f32,
+    f: &Fonts,
 ) {
     let px = |v: f32| v * k;
     let wpx = (rc.right - rc.left) as f32;
@@ -835,46 +946,42 @@ fn draw_settings_back(
     );
     d2d.rounded(rt, back, px(RADIUS), &b.card_low);
     d2d.outlined(rt, back, px(RADIUS), &b.outline);
-    if let Ok(tf) = d2d.text_format(16.0 * k, true) {
-        d2d.text(
-            rt,
-            "Settings",
-            &tf,
-            rectf(
-                px(PAD + 10.0),
-                px(HEADER_H + 10.0),
-                px(200.0),
-                px(HEADER_H + 34.0),
-            ),
-            &b.primary,
-        );
-    }
-    if let Ok(tf) = d2d.text_format(11.0 * k, false) {
-        d2d.text(
-            rt,
-            "Folder / connections / max / global limit / proxy",
-            &tf,
-            rectf(
-                px(PAD + 12.0),
-                px(HEADER_H + 16.0),
-                px(PAD + 640.0),
-                px(HEADER_H + 30.0),
-            ),
-            &b.on_surface_variant,
-        );
-        d2d.text(
-            rt,
-            "Stop window",
-            &tf,
-            rectf(
-                px(PAD + 10.0),
-                px(HEADER_H + 58.0),
-                px(PAD + 90.0),
-                px(HEADER_H + 72.0),
-            ),
-            &b.on_surface_variant,
-        );
-    }
+    d2d.text(
+        rt,
+        "Settings",
+        &f.heading,
+        rectf(
+            px(PAD + 10.0),
+            px(HEADER_H + 10.0),
+            px(200.0),
+            px(HEADER_H + 34.0),
+        ),
+        &b.primary,
+    );
+    d2d.text(
+        rt,
+        "Folder / connections / max / global limit / proxy",
+        &f.label,
+        rectf(
+            px(PAD + 12.0),
+            px(HEADER_H + 16.0),
+            px(PAD + 640.0),
+            px(HEADER_H + 30.0),
+        ),
+        &b.on_surface_variant,
+    );
+    d2d.text(
+        rt,
+        "Stop window",
+        &f.label,
+        rectf(
+            px(PAD + 10.0),
+            px(HEADER_H + 58.0),
+            px(PAD + 90.0),
+            px(HEADER_H + 72.0),
+        ),
+        &b.on_surface_variant,
+    );
 }
 
 fn draw_cards(
@@ -882,8 +989,8 @@ fn draw_cards(
     rt: &ID2D1HwndRenderTarget,
     rc: &windows::Win32::Foundation::RECT,
     b: &Brushes,
+    f: &Fonts,
 ) {
-    let scheme = data.app.scheme;
     let k = data.app.dpi / 96.0;
     let px = |v: f32| v * k;
     let wpx = (rc.right - rc.left) as f32;
@@ -895,24 +1002,15 @@ fn draw_cards(
         }
         + ADDBAR_H
         + PAD);
-    let Ok(name_tf) = data.d2d.text_format(14.0 * k, true) else {
-        return;
-    };
-    let Ok(stat_tf) = data.d2d.text_format(12.0 * k, false) else {
-        return;
-    };
-    let Ok(chip_tf) = data.d2d.text_format(11.0 * k, true) else {
-        return;
-    };
-    let Ok(empty_tf) = data.d2d.text_format(16.0 * k, false) else {
-        return;
-    };
+    let name_tf = f.card_name.clone();
+    let stat_tf = f.dim.clone();
+    let chip_tf = f.chip.clone();
 
     if data.app.rows.is_empty() {
         data.d2d.text(
             rt,
             "No downloads yet. Paste a link above or use the browser extension.",
-            &empty_tf,
+            &f.empty,
             rectf(px(PAD), y0 + px(40.0), wpx - px(PAD), y0 + px(80.0)),
             &b.on_surface_variant,
         );
@@ -925,16 +1023,14 @@ fn draw_cards(
         data.d2d.rounded(rt, card, px(RADIUS), &b.card);
         data.d2d.outlined(rt, card, px(RADIUS), &b.outline);
 
-        // state chip
-        let chip_color = match row.state {
-            TaskState::Completed => scheme.tertiary,
-            TaskState::Failed => scheme.error,
-            TaskState::Paused | TaskState::Queued => scheme.on_surface_variant,
-            TaskState::Downloading | TaskState::Seeding => scheme.primary,
-            TaskState::Verifying | TaskState::Probing => scheme.secondary_container,
-        };
-        let Ok(chip_br) = data.d2d.brush(col(chip_color)) else {
-            continue;
+        // state chip — drawn from the CACHED scheme brushes (the
+        // per-row CreateSolidColorBrush is gone; gate-0021 finding)
+        let chip_br = match row.state {
+            TaskState::Completed => &b.tertiary,
+            TaskState::Failed => &b.error,
+            TaskState::Paused | TaskState::Queued => &b.on_surface_variant,
+            TaskState::Downloading | TaskState::Seeding => &b.primary,
+            TaskState::Verifying | TaskState::Probing => &b.sec_container,
         };
         let chip = rectf(
             px(PAD + CARD_PAD),
@@ -942,7 +1038,7 @@ fn draw_cards(
             px(PAD + CARD_PAD + 52.0),
             y + px(CARD_PAD + 22.0),
         );
-        data.d2d.rounded(rt, chip, px(8.0), &chip_br);
+        data.d2d.rounded(rt, chip, px(8.0), chip_br);
         data.d2d.text(
             rt,
             &row.state_text,
@@ -1218,6 +1314,31 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         WM_COMMAND => {
             let id = wparam.0 & 0xFFFF;
             let code = ((wparam.0 >> 16) & 0xFFFF) as i32;
+            // IsDialogMessageW Enter routing: with no default pushbutton,
+            // Enter arrives as IDOK. Add ONLY when the focus is in the
+            // add bar (URL/quality/limit/filename or the Add button);
+            // Enter in the settings panel never adds — Space still
+            // clicks a focused button. IDOK (1) cannot collide with the
+            // 101+ control IDs.
+            if id == IDOK as usize {
+                let focus = unsafe { GetFocus() };
+                if !focus.0.is_null() {
+                    let cid = unsafe { GetDlgCtrlID(focus) } as usize;
+                    if [
+                        IDC_EDIT_URL,
+                        IDC_EDIT_QUALITY,
+                        IDC_EDIT_LIMIT,
+                        IDC_EDIT_FILENAME,
+                        IDC_BTN_ADD,
+                    ]
+                    .contains(&cid)
+                    {
+                        with_data(|data| add_download(&mut data.app));
+                        let _ = InvalidateRect(Some(hwnd), None, false);
+                    }
+                }
+                return LRESULT(0);
+            }
             if code == BN_CLICKED as i32 {
                 with_data(|data| match id {
                     IDC_BTN_ADD => add_download(&mut data.app),
@@ -1327,16 +1448,21 @@ fn main() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         };
 
-        let Ok(edit_url) = make_edit(hwnd, 16, 72, 700, 24, IDC_EDIT_URL) else {
+        let Ok(edit_url) = make_edit(hwnd, 16, 72, 588, 24, IDC_EDIT_URL) else {
             return mk_err("EDIT url", windows::core::Error::empty());
         };
-        let Ok(edit_quality) = make_edit(hwnd, 730, 72, 64, 24, IDC_EDIT_QUALITY) else {
+        let Ok(edit_quality) = make_edit(hwnd, 612, 72, 64, 24, IDC_EDIT_QUALITY) else {
             return mk_err("EDIT quality", windows::core::Error::empty());
         };
-        let Ok(edit_limit) = make_edit(hwnd, 800, 72, 64, 24, IDC_EDIT_LIMIT) else {
+        let Ok(edit_limit) = make_edit(hwnd, 684, 72, 64, 24, IDC_EDIT_LIMIT) else {
             return mk_err("EDIT limit", windows::core::Error::empty());
         };
-        let Ok(btn_add) = make_btn(hwnd, 876, 70, 72, 28, IDC_BTN_ADD, "Add", false) else {
+        // Created BETWEEN limit and Add: IsDialogMessage TAB order
+        // follows creation order (spec §2.1).
+        let Ok(edit_filename) = make_edit(hwnd, 756, 72, 120, 24, IDC_EDIT_FILENAME) else {
+            return mk_err("EDIT filename", windows::core::Error::empty());
+        };
+        let Ok(btn_add) = make_btn(hwnd, 884, 70, 72, 28, IDC_BTN_ADD, "Add", false) else {
             return mk_err("BUTTON add", windows::core::Error::empty());
         };
         let Ok(btn_settings) = make_btn(hwnd, 240, 14, 84, 28, IDC_BTN_SETTINGS, "Settings", false)
@@ -1421,6 +1547,7 @@ fn main() -> std::process::ExitCode {
             edit_url,
             edit_quality,
             edit_limit,
+            edit_filename,
             edit_dir,
             edit_conn,
             edit_max_active,
@@ -1443,15 +1570,25 @@ fn main() -> std::process::ExitCode {
         sync_settings_visibility(&app);
 
         WND.with(|slot| {
-            *slot.borrow_mut() = Some(Rc::new(RefCell::new(WndData { app, d2d })));
+            *slot.borrow_mut() = Some(Rc::new(RefCell::new(WndData {
+                app,
+                d2d,
+                chrome: Chrome::default(),
+            })));
         });
 
         SetTimer(Some(hwnd), 1, REFRESH_MILLIS, None);
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            let _ = TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+            // IsDialogMessage gives every WS_TABSTOP child platform-
+            // standard TAB traversal (creation order: add bar → header
+            // → settings) and routes Enter as WM_COMMAND/IDOK (handled
+            // in wndproc — add-bar fields only).
+            if !IsDialogMessageW(hwnd, &mut msg) {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
         }
     }
 
