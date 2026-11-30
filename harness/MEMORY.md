@@ -1728,3 +1728,91 @@ session reads this file first, then `ROADMAP.md`.
   ▸ Allow Unsigned Extensions), the SafariWebExtensionHandler Swift bridge
   (must replicate velocitydm-nmh input validation), NMH UUID pinning, owner
   runtime verification.
+
+## 2026-11-30 (session 25) — S9-W1 close-out + S8-W2 delivered (gate 0020): Android engine unification onto the Rust core
+
+- **S9-W1 close-out:** the interrupted 2026-11-27 backup was verified
+  landed (snapshot ed65a0f on sandbox-backup captured repo HEAD 58a0c40
+  dirty=0 — the row's default trigger "agent execution plan" expanded to
+  the honest stage-close description, timestamp+sha unchanged; commit
+  70e784a). CI verdict re-verified from the API: 15/15 at d157265 (the
+  30 check-runs = 15 first-attempt cancels + 15 final successes).
+- **S8-W2 gate 0020 (five roles, 5× PROCEED-WITH-CONDITIONS, zero
+  BLOCK):** the queue-head stage per the standing batch instruction.
+  Consensus: in-process JNI (UNANIMOUS — the on-device daemon variant
+  REJECTED on ATKR's loopback-trust argument: Android loopback is a
+  shared trust domain, every app UID reaches an unauthenticated
+  127.0.0.1:36990, so W1's plain-loopback contract cannot ship
+  on-device); android-frontend byte-identical (UNANIMOUS); S8 stays
+  ACTIVE (UNANIMOUS). Splits resolved with dissents recorded: D-B
+  SegmentEngine DELETE 4/5 (ATKR's dark-landing dissent mitigated by the
+  v* ruleset + fail-loud banner + REL's boundary wording); D-F magnet
+  routing 3/5 (ATKR/RL dissents folded as owner-verification rows).
+- **The gate's load-bearing findings (all chair-verified in-tree):** the
+  EventBus backpressure hazard (sync_channel(1024) publish blocks under
+  the senders-mutex — an undrained receiver stalls the WHOLE engine; the
+  desktop survived only because sse_loop drains every 50 ms); SSE has
+  TWO payload classes (8 events + 10 Hz full-snapshot ticks — event
+  payloads alone cannot reproduce the data flow → the 200 ms
+  downloads.list poll); `pause_all` is NOT sticky (the scheduler
+  auto-resumes non-user pauses within 1 s → per-id `downloads.pause`);
+  `RemoteMapper.addParams` deliberately omits outDir/connections/mirrors/
+  headers (a NEW localAddParams builder was owed); R8 was pre-solved by
+  the existing `-keep class com.velocitydm.shared.**` rule; jni 0.21.1
+  already in the lock (zero new external crates); the frozen release.yml
+  android job can NEVER produce the native-engine APK (boundary pinned:
+  v1.1.0 ships no android asset; the v1.2.0 promotion owns packaging).
+- **Delivered (C1 4998a53 gate+spec → C2 b1d24b4 crates/vdm-jni → C2b
+  dd6f4e7 Kotlin → C3 1cf1328 switchover+retirement+docs → C4 this
+  commit; push after EVERY commit):** vdm-jni = pure-Rust ferry to
+  vdm_rpc::dispatch (JVM-free cargo tests run in the 3 required Test
+  jobs) + a dedicated drainer thread (bounded 8192 buffer,
+  drop-progress-keep-membership) + jbyteArray ABI + catch_unwind skins +
+  the queue.set onQueueDrained hard-block + init dir validation (never
+  the unwritable OS-temp default); vdm-rpc event_payload pub (one word,
+  win7 mirrored same-commit); Kotlin VdmNative/NativeEngine (200 ms poll,
+  in-place merge via RemoteMapper reuse, sticky per-id stopAll,
+  magnet→addTorrent+outDir, loadError fail-loud banner); SegmentEngine +
+  Vdmctl/RangePool/TokenBucket + their commonTests RETIRED; the
+  `android-native-engine` CI preview job (arm64 cross-compile with
+  unconditional 16 KB alignment, six-symbol nm tripwire, mawk-safe
+  readelf alignment tripwire, APK-with-.so assembly + Stored assertion,
+  NDK probe + pinned 27.2 fallback, env-gated live jvmTest).
+- **Local witnesses this session (all green before each push):** cargo
+  test -p vdm-jni 12/12 incl. the full e2e round-trip (the naive serial
+  test server HUNG the probe — the engine probes HEAD first then opens a
+  NEW connection for the ranged GET; fixed with per-connection threads +
+  HEAD-aware responses); clippy/fmt clean; host cdylib 3.48 MB with all
+  six exports; the 16 KB flag verified to produce 0x4000 LOAD alignment
+  BEFORE pushing (the tripwire's mawk portability bug — no strtonum on
+  Ubuntu's default awk — was caught locally, not in CI); :shared:jvmTest
+  all green with the live native tests RUNNING (skipped=0: raw ferry
+  e2e/events/onQueueDrained-block, NativeEngine pause→userPaused→resume
+  →remove against a drip server, emoji+CJK filename golden proving the
+  UTF-8 byte-array ABI); assembleDebug green lib-less AND with the
+  staged .so (Stored in the APK).
+- **Environment lessons:** the local Rust toolchain was recycled down to
+  clippy-only binaries (rustup reinstall via network; the registry cache
+  needed `rm -rf registry/src registry/index` — a half-recycled cache
+  produces "failed to find X in path source" errors); the Android
+  SDK/Gradle/JDK17 from RUNBOOK 2026-11-15 are gone — re-provisioned to
+  /tmp (gradle-8.9 zip + cmdline-tools + platform-34 + build-tools
+  34.0.0, ~10 min) with the system OpenJDK 21; RUNBOOK updated with the
+  real 2026-11-30 state (the stale "persistent under tools/" claim
+  corrected).
+- **Honest boundaries held:** no on-device runtime claim (owner D5:A —
+  rows in S12-PROMOTION-GATES §3.4 incl. magnet/BT-DHT network behavior,
+  Doze, arm64 load path); no release.yml/tag/frozen-asset contact (the
+  v* ruleset 27298722 stays the backstop); bench A/B not owed (the only
+  engine-crate diff is the one-word `pub` visibility change — zero
+  behavior change, rationale explicit in the gate record); win7 mirror
+  got the same one-word port and 1.75-checks green (13.7 s); plain-gradle
+  APKs are engine-less BY DESIGN and say so (banner) — never a silent
+  degradation.
+- **Standing queue after S8-W2:** every roadmap item that remains is
+  owner-gated or parked with recorded dispositions (S8/S9 owner
+  verification + packaging lanes, S10 Flathub owner account, S11 T1/T3
+  owner VM, S12 promotions behind D5:A, B24 CocCoc empirical path). No
+  non-owner-gated implementation work remains in the roadmap — the batch
+  instruction's queue is EMPTY; the next session starts from the owner's
+  decisions (see DECISIONS Round 5 + the issue #5/#6 close conditions).

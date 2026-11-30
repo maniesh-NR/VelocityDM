@@ -233,6 +233,101 @@ jobs:
           path: extensions/safari/build/dd/Build/Products/Debug/VelocityDM.app
           if-no-files-found: warn
 
+  # S8-W2 (gate 0020): NON-REQUIRED preview job — the ONLY witness for the
+  # arm64 cross-compile and the APK-with-engine assembly. The required jobs
+  # and the byte-identical android-frontend job (frozen-release mirror)
+  # never grow a Rust step; a red here is evidence-then-fix, never a
+  # tag-cut blocker. On-device runtime remains owner verification (D5:A).
+  android-native-engine:
+    name: Android native engine (Rust cross-compile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup target add aarch64-linux-android
+      # S9 rename-probe pattern: the runner NDK version is not pinned by
+      # this repo — probe the newest, fall back to a pinned sdkmanager
+      # install (~5 min) only when the image ships none.
+      - name: locate the NDK (probe + pinned fallback)
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          NDK=$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$NDK" ]; then
+            echo "no NDK on the image — installing the pinned 27.2 fallback"
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null
+            NDK=$(ls -d "$SDK"/ndk/* | sort -V | tail -1)
+          fi
+          [ -n "$NDK" ] || { echo "::error::no NDK found (probe and fallback both failed)"; exit 1; }
+          echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "using NDK: $NDK"
+      - name: ferry tests (JVM-free, same suite as the required Test jobs)
+        run: cargo test -p vdm-jni --locked
+      - name: host cdylib build
+        run: cargo build --release -p vdm-jni --locked
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      # The live NativeEngine round-trips (add/pause/resume/remove/events/
+      # emoji filename vs the real engine) run ONLY here: the byte-identical
+      # android-frontend job never sets VDM_NATIVE_LIB (tests skip there).
+      - name: host-JVM JNI round-trips (env-gated live tests)
+        run: VDM_NATIVE_LIB="$PWD/target/release/libvdm_jni.so" gradle -p android :shared:jvmTest --no-daemon
+      # api 26 = minSdk; the 16 KB max-page-size is unconditional —
+      # idempotent on NDK r27+, required on older NDKs (arm64 Android 15+).
+      - name: cross-compile the arm64 engine (16 KB aligned)
+        run: |
+          TC="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android26-clang"
+          export CC_aarch64_linux_android="$TC/aarch64-linux-android26-clang"
+          export AR_aarch64_linux_android="$TC/llvm-ar"
+          RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+            cargo build --release -p vdm-jni --locked --target aarch64-linux-android
+      - name: tripwires (JNI symbols + LOAD alignment)
+        run: |
+          SO=target/aarch64-linux-android/release/libvdm_jni.so
+          for sym in init call pollEvents isStopped destroy version; do
+            nm -D "$SO" | grep -q "Java_com_velocitydm_shared_engine_VdmNative_$sym" \
+              || { echo "::error::missing JNI export: $sym"; exit 1; }
+          done
+          echo "all six JNI exports present"
+          # portable (mawk-safe) hex parse: every LOAD segment must be
+          # >= 16384 (0x4000) aligned — 16 KB pages on arm64 Android 15+
+          readelf -lW "$SO" | awk '
+            /LOAD/ {
+              h = $NF; sub(/^0x/, "", h); v = 0
+              for (i = 1; i <= length(h); i++) {
+                d = index("0123456789abcdef", tolower(substr(h, i, 1))) - 1
+                v = v * 16 + d
+              }
+              if (v < 16384) { print "::error::LOAD alignment below 16384:", $0; bad = 1 }
+            }
+            END { exit bad }' \
+            && echo "all LOAD segments >= 16 KB aligned"
+      - name: APK with the engine (staged jniLibs)
+        run: |
+          mkdir -p "$RUNNER_TEMP/jniLibs/arm64-v8a"
+          cp target/aarch64-linux-android/release/libvdm_jni.so "$RUNNER_TEMP/jniLibs/arm64-v8a/"
+          gradle -p android :app:assembleDebug --no-daemon -PvdmNativeLibDir="$RUNNER_TEMP/jniLibs"
+      - name: APK assertion (uncompressed arm64 .so present)
+        run: |
+          unzip -v android/app/build/outputs/apk/debug/app-debug.apk \
+            | grep "Stored.*lib/arm64-v8a/libvdm_jni.so" \
+            || { echo "::error::libvdm_jni.so missing or compressed in the APK"; exit 1; }
+      - name: upload preview artifacts (evidence, non-load-bearing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: velocitydm-android-native-preview
+          path: |
+            target/aarch64-linux-android/release/libvdm_jni.so
+            android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+
   android-frontend:
     name: Android frontend (Views + KMP)
     runs-on: ubuntu-22.04
