@@ -268,26 +268,51 @@ tag cuts** (moot while the ruleset is active, but the standing rule)
 and fix forward on main — a red android-frontend means the Android
 tree does not compile, and the next tag would ship a broken APK.
 
+**S8-W2 native engine (gate 0020) — the new `android-native-engine`
+preview job:** arm64-v8a cross-compile + the host-JVM JNI round-trips
++ the APK-with-`libvdm_jni.so` assembly (staged via
+`-PvdmNativeLibDir`; tripwires: the six `Java_…VdmNative_*` exports,
+≥16 KB LOAD alignment, the uncompressed `.so` inside the APK; NDK
+probe + pinned 27.2 sdkmanager fallback). Failure policy:
+**evidence-then-fix forward; a red here NEVER blocks tag cuts** (it
+ships nothing) — the same class as gtk3/swiftui/qt/safari. Truths the
+job encodes: plain-gradle APKs (the frozen release shape, the
+byte-identical android-frontend job) are ENGINE-LESS — local mode
+fails loudly at `System.loadLibrary` (banner; remote mode unaffected)
+— until the owner-gated v1.2.0 Android promotion adds the arm64 build
++ jniLibs staging to `release.yml` (S12-PROMOTION-GATES §2 row).
+The live `NativeEngineLiveTest` round-trips run ONLY in this job
+(`VDM_NATIVE_LIB` is never set in android-frontend; the tests skip
+there by design — the LanDaemonLiveTest env-gating pattern). No
+release asset, no tag, no `release.yml` contact; on-device runtime is
+owner verification (D5:A; rows in S12-PROMOTION-GATES §3.4).
+
 **Rollback:** `git revert` of the S12-e implementation commit
 (allow_force_pushes=false on main — revert only). It touches only
 `android/**` + the additive ci.yml job, so the revert byte-restores
 the Compose app. Device-side rollback: reinstall the v1.0.0 APK (same
 `applicationId`/versionCode — overwrite-install works).
 
-**Local Android build (provisioned 2026-11-15, persistent under
-`/home/z/my-project/tools/`):** JDK 17 (`tools/jdk17`, Temurin
-17.0.21), Gradle 8.9 (`tools/gradle-8.9`), Android SDK
-(`tools/android-sdk`: platform-34, build-tools 34.0.0, platform-tools),
-Rust (`tools/cargo` + `tools/rustup` — RUSTUP_HOME/CARGO_HOME point
-there). Run:
+**Local Android build (re-provisioned 2026-11-30; the 2026-11-15
+`tools/` copies were recycled away):** the persistent survivors are
+Rust (`tools/rustup` + `tools/cargo` — NOTE: a recycle once gutted
+them to clippy-only binaries; the 2026-11-30 session reinstalled
+stable 1.100.1 + 1.75.0 minimal via rustup-init, network verified
+reachable) and the system OpenJDK 21 (`/usr/lib/jvm/java-21-openjdk-
+amd64`). Gradle 8.9 + the Android SDK live in `/tmp` (recyclable —
+re-download when gone: the gradle-8.9 bin zip + cmdline-tools +
+`platforms;android-34` + `build-tools;34.0.0`; ~1 GB, ~10 min). Run:
 
 ```sh
-export JAVA_HOME=/home/z/my-project/tools/jdk17
-export ANDROID_HOME=/home/z/my-project/tools/android-sdk
-export GRADLE_USER_HOME=/home/z/my-project/tools/gradle-home
-export PATH=$JAVA_HOME/bin:/home/z/my-project/tools/gradle-8.9/bin:$PATH
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64   # system JDK 21
+export ANDROID_HOME=/tmp/android-sdk                   # re-provision when recycled
+export GRADLE_USER_HOME=/tmp/gradle-home
+export PATH=/tmp/gradle-8.9/bin:$PATH
+# S8-W2: run the live JNI round-trips against the real engine:
+#   cargo build --release -p vdm-jni
+#   VDM_NATIVE_LIB=$PWD/target/release/libvdm_jni.so gradle ... :shared:jvmTest
 gradle -p /home/z/my-project/velocitydm-repo/android \
-  :shared:jvmTest :app:assembleDebug :app:assembleRelease --no-daemon
+  :shared:jvmTest :app:assembleDebug --no-daemon
 ```
 
 `android/local.properties` (gitignored) pins `sdk.dir`. No Gradle
