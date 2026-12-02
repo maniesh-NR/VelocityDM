@@ -1966,3 +1966,94 @@ session reads this file first, then `ROADMAP.md`.
   All other lanes stay owner-gated (S9-W2 Apple ID, T1/T3 VM, S10
   Flathub) or parked (B24, B10–B15, Android promotion-lane UI items,
   the §8-recorded in-process remote-.torrent wart).
+
+## 2026-12-02 (session 29) — repository-maintenance execution: issues #1–#4 reconciled + closed, doc-truth sweep, first PR-based flow
+
+- **The owner's directive, verbatim: "Perform a focused
+  repository-maintenance execution based on the current roadmap and
+  repository state"** with four objectives (reconcile #1–#4 after
+  verifying implementations, correct doc inconsistencies, audit
+  roadmap/issue alignment, validate) and the constraint set: no
+  S4–S7 implementation changes, no new features, no algorithm changes,
+  no release/tag/ruleset contact, no altering the v1.1.0/v1.2.0
+  decisions, no CI-only real-device claims, **a dedicated maintenance
+  branch + PR against main** (the first PR-based flow in this repo —
+  every prior session pushed main directly).
+- **Recon truth first**: the local clone had rolled back to 58a0c40
+  (session-24 era) in the recycle — 26 commits behind, incl. all of
+  session-28's gate-0021 work. The stale uncommitted BACKUPS.md row
+  (same timestamp/snapshot-sha as origin's expanded row) was discarded
+  and main fast-forwarded to 4662f27. LESSON (recurring): always
+  `git fetch` + compare before believing local state.
+- **Verification before closure (the owner's explicit bar — "Do not
+  close an issue merely because the roadmap says DONE")**: all four
+  implementations re-verified against the CURRENT tree, not the close
+  records — #1 DHT: `bt/dht.rs` (1935 lines) wired as a peer source in
+  `bt/engine.rs` (lazy start, bootstrap override, idle no-op) +
+  `tests/dht_e2e.rs`; #2 UDP trackers: `udp_announce` per BEP-15 +
+  `announce_all` `udp://` dispatch + the URL-classification tests in
+  `bt/tracker.rs`; #3 DASH: `engine/dash.rs` (SegmentTemplate/Timeline/
+  List/Base+SIDX) + `tests/dash_e2e.rs`; #4 HLS: SAMPLE-AES +
+  `EXT-X-MAP` in `engine/hls.rs` + `tests/hls_e2e.rs`. Then the fresh
+  full-suite run (below) — every one of those suites green today.
+  Issues #1–#4: descriptions rewritten to the shipped truth, concise
+  completion comments with implementation + verification references,
+  closed as completed. #5/#6/#16 bodies refreshed to reality but stay
+  OPEN (their owner-gated close conditions are unchanged); #7/#15
+  accurate as-is.
+- **Doc-truth sweep (commit "docs: …")**: README banner 1.0.0→1.1.0
+  (the CLI prints CARGO_PKG_VERSION; the feature-list line stays
+  verbatim the CLI's own string) + Video row gains SAMPLE-AES AAC/TS +
+  fMP4 EXT-X-MAP; BUILDING test block resynced (122+2+14 → the real
+  287-count breakdown + the +5 feature-gated LAN line + 253 extension
+  assertions); REQUIREMENTS-COVERAGE test table 127→287 + LAN row,
+  limitation 6's obsolete "no DHT means private magnets without
+  trackers cannot resolve" tail DELETED (the one remaining DHT-negative
+  claim in the tree), limitations 5/Android-row re-anchored to the D12
+  resolution (v1.2.0 SHIPS the arm64-v8a native-engine APK; release.yml
+  staging at the gate); ARCHITECTURE diagram + data flow gain
+  DHT/UDP-tracker/DASH dispatch truth and the S9 `onResponseHeaders`→
+  `onHeadersReceived` fix (the battery tripwire asserts the old name
+  is gone — the doc still named it); IMPROVEMENTS "Verified"
+  124/64→287/253; android/README packaging paragraph → D12 truth.
+  TEST-REPORT.md deliberately untouched — it is a dated point-in-time
+  record (assessment 0002, 2026-11-13), not a living doc.
+- **ROADMAP hygiene (commit "harness: …")**: the S12 brief's stale
+  "next: S12-lin3 Qt" trailer (written before the Qt stage ran; the
+  stage TABLE was current but the brief wasn't) replaced with the true
+  state — Qt DONE (preview) gate 0017, sub-stage queue EMPTY, §4 gap
+  register CLOSED (gate 0021), D5:A the only pre-promotion step; the
+  S12 row's gate-record column completed (+0017 +0021).
+- **Local witnesses (all fresh this session, Linux sandbox, stable
+  1.100.1)**: `cargo test --workspace` **287/287 green** (vdm-core 200
+  unit + 51 integration [bt 6, dash 4, dht 3, hls 12, http 26], vdm-jni
+  12, vdm-rpc 12, vdm-md3 7, nmh 4, full-stack e2e 1);
+  `cargo test -p vdm-rpc --features lan --locked` **17 green** (12 lib
+  re-run + 5 LAN); `node extensions/tests/run-tests.mjs` **253
+  assertions**; `scripts/e2e.sh` **24/24**; `scripts/e2e-cross.sh`
+  **27/27**; `cargo fmt --all -- --check` + the win7 mirror clean.
+  Clippy verdict rides the PR CI (zero Rust-source changes in this
+  PR — clippy's input is byte-identical to the green 4662f27 tree).
+- **Operational lessons (RUNBOOK-class)**: the recycle AGAIN gutted
+  `tools/rustup` stable to clippy/fmt-only binaries (the documented
+  failure mode; uninstall+reinstall of the stable toolchain fixed it —
+  `rustup toolchain install` over a gutted dir does NOT); the cargo
+  registry hit the documented "path source" corruption (fixed by
+  rm -rf of registry/{src,cache,index}); **disk budget is the new
+  binding constraint** — the sandbox rootfs is 9.9 GB and a full debug
+  workspace build is ~5.8 GB, so the e2e release build + debug build
+  cannot coexist: run the test suite first, then `rm -rf target/debug`
+  before `cargo build --release -p velocitydm -p velocitydm-nmh` for
+  e2e.sh/e2e-cross.sh. A first e2e_bin "failure" was actually
+  missing-bins (CI runs `cargo build --workspace --bins` BEFORE
+  `cargo test --workspace`; the local run must mirror that order).
+- **PR flow**: branch `maintenance/issue-doc-reconcile`, PR against
+  main, markdown-only diff (no stage transition, no release contact —
+  the adversarial-consensus gate is not triggered by bookkeeping, same
+  precedent as the round-6/7 harness-only commits). CI verdict on the
+  PR head recorded below after the run; issues #1–#4 closed only after
+  merge with the main-SHA references.
+- **Queue state after the session**: unchanged owner-gated lanes —
+  D5:A on-device runtime verification (the only v1.2.0-train blocker;
+  deferred rounds 5/6/7), S9-W2 Apple ID, T1/T3 Windows VM, S10
+  Flathub account. Parked: B24 empirical path, B10–B15 observe-first.
