@@ -20,13 +20,14 @@
                      |   - scheduler thread: stop-window, queue-drain       |
                      |   - global TokenBucket (speed cap for all tasks)     |
                      +------------------------------------------------------+
-                        | http/hls task            | bt task
+                        | http/hls/dash task       | bt task
                         v                          v
                  engine/task.rs                bt/engine.rs
                  probe -> workers              magnet metadata (BEP-9)
-                 RangePool leases              tracker announce
-                 mirror failover               peer threads (BEP-3)
-                 .part/.vdmctl state           PieceStore (rarest-first)
+                 RangePool leases              tracker announce (HTTP+UDP)
+                 mirror failover               DHT peer discovery (BEP-5)
+                 .part/.vdmctl state           peer threads (BEP-3)
+                 dash .mpd dispatch            PieceStore (rarest-first)
                         |                          |
                         v                          v
                    http.rs Conn                peer.rs wire protocol
@@ -52,9 +53,12 @@
    - runs the segmented worker pool (`connections` threads leasing from the
      shared `RangePool`, writing positioned blocks into the pre-allocated
      `.part`), or
-   - runs the HLS pipeline (4 fetch workers, ordered writer, AES-128), or
-   - hands off to the BT engine (tracker announce, peer threads, piece
-     store, multi-file writer).
+   - runs the HLS pipeline (4 fetch workers, ordered writer, AES-128 /
+     SAMPLE-AES, `EXT-X-MAP` init sections), or
+   - dispatches static `.mpd` manifests to the DASH pipeline (S6: parse,
+     then sequential segment fetch over one keep-alive connection), or
+   - hands off to the BT engine (HTTP+UDP tracker announce, DHT peer
+     discovery, peer threads, piece store, multi-file writer).
 3. Workers publish progress by updating the shared snapshot (≥100 ms
    throttle) and emit coarse `Event`s on the `EventBus` (sync channel).
 4. Pollers — SSE loop (10 Hz, change detection), GUI (5 Hz), CLI — read the
@@ -78,7 +82,7 @@ plus `GET /events` (SSE) and `GET /health`.
 
 - `shared/` — UMD modules (detector, patterns, links, filters, messaging,
   state) shared by all four browsers and by the node test suite.
-- background — sniffing (`webRequest.onResponseHeaders`), download takeover
+- background — sniffing (`webRequest.onHeadersReceived`), download takeover
   (`downloads.onCreated` → NMH → cancel), context menus, message router.
 - content — link/media grabber for the popup and "download all links".
 - popup — sniffed videos (quality labels), live download list (1 s poll),

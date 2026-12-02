@@ -74,8 +74,9 @@ pause latency ~250 ms even under hard rate limits.
 
 ## Verified
 
-Every adopted feature is exercised by tests: 124 Rust tests (unit +
-integration) plus a 24-check cross-component E2E script
+Every adopted feature is exercised by tests: 287 Rust tests (unit +
+integration + full-stack E2E, incl. the DHT/UDP-tracker, DASH and HLS
+SAMPLE-AES/EXT-X-MAP suites) plus a 24-check cross-component E2E script
 (`scripts/e2e.sh`), a 27-check feature-combination suite
-(`scripts/e2e-cross.sh`) and 64 extension assertions — see
+(`scripts/e2e-cross.sh`) and 253 extension assertions — see
 [REQUIREMENTS-COVERAGE.md](REQUIREMENTS-COVERAGE.md).

@@ -21,8 +21,13 @@ CLI talks to a daemon over 127.0.0.1:36990.
 ## Test
 
 ```sh
-cargo test                      # all crates (122 vdm-core + 2 rpc tests + 14 engine-e2e)
-node extensions/tests/run-tests.mjs      # 64 extension assertions
+cargo test                      # all crates (287 tests: vdm-core 200 unit + 51
+                                 # integration, vdm-jni 12, vdm-rpc 12, vdm-md3 7,
+                                 # velocitydm-nmh 4, full-stack e2e 1)
+cargo test -p vdm-rpc --features lan --locked   # +5 feature-gated LAN-mode
+                                                # tests (the CI Test job runs
+                                                # this step as well)
+node extensions/tests/run-tests.mjs      # 253 extension assertions
 ./scripts/e2e.sh                # 24-check cross-component smoke (release build)
 ./scripts/e2e-cross.sh          # 27-check feature-combination suite
 ./scripts/bench-perf.sh         # A/B perf benchmark (VDM_RTT_MS simulates WAN RTT)
