@@ -76,7 +76,7 @@ byte-identical, all on-device runtime claims deferred to owner verification.
   test only, no live BT witness claimed; (b) explicit docs row "magnet/BT
   on-device = unverified until the owner D5:A check"; (c) native-engine
   device rows added to the Android promotion checklist (S12-PROMOTION-GATES
-  §3.4) so the debt has exactly one home. REL's revert-unit concern is
+  §3, item 4) so the debt has exactly one home. REL's revert-unit concern is
   answered by the routing being ~5 lines inside the C3 switchover commit
   (revertible with the unit). Dissents recorded.
 

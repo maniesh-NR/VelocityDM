@@ -1801,7 +1801,7 @@ session reads this file first, then `ROADMAP.md`.
   real 2026-11-30 state (the stale "persistent under tools/" claim
   corrected).
 - **Honest boundaries held:** no on-device runtime claim (owner D5:A —
-  rows in S12-PROMOTION-GATES §3.4 incl. magnet/BT-DHT network behavior,
+  rows in S12-PROMOTION-GATES §3, item 4 incl. magnet/BT-DHT network behavior,
   Doze, arm64 load path); no release.yml/tag/frozen-asset contact (the
   v* ruleset 27298722 stays the backstop); bench A/B not owed (the only
   engine-crate diff is the one-word `pub` visibility change — zero
@@ -1888,7 +1888,7 @@ session reads this file first, then `ROADMAP.md`.
   CI-only substitution; the v1.2.0 train (7 frontend promotions + the
   D12-bound arm64-v8a native-engine APK + its release.yml staging)
   remains blocked on the single verification moment; the S8-W2 Android
-  §3.4 rows join it. ROADMAP S8 OPEN cell updated (re-deferred rounds
+  §3, item 4 rows join it. ROADMAP S8 OPEN cell updated (re-deferred rounds
   6 and 7); issue #5 commented with the round-7 record.
 - **No code changes** — harness-only commit (DECISIONS + ROADMAP +
   MEMORY), pushed immediately per the push-after-every-commit

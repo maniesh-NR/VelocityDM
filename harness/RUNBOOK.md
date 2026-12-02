@@ -293,7 +293,7 @@ The live `NativeEngineLiveTest` round-trips run ONLY in this job
 (`VDM_NATIVE_LIB` is never set in android-frontend; the tests skip
 there by design — the LanDaemonLiveTest env-gating pattern). No
 release asset, no tag, no `release.yml` contact; on-device runtime is
-owner verification (D5:A; rows in S12-PROMOTION-GATES §3.4).
+owner verification (D5:A; rows in S12-PROMOTION-GATES §3, item 4).
 
 **Rollback:** `git revert` of the S12-e implementation commit
 (allow_force_pushes=false on main — revert only). It touches only
