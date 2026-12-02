@@ -97,8 +97,9 @@ gradle -p android :app:assembleDebug -PvdmNativeLibDir=/tmp/jniLibs
 
 arm64-v8a only (S8-W2 decision): x86_64 emulator builds and armeabi-v7a
 are explicit non-goals; the frozen release pipeline ships no
-native-engine asset until the owner-gated v1.2.0 promotion owns
-packaging.
+native-engine asset — owner round 6 (D12, 2026-11-30) resolved that
+the v1.2.0 promotion SHIPS the arm64-v8a native-engine APK, with the
+`release.yml` staging landing at that gate.
 
 > Note: the engine's `queue.set onQueueDrained` (`sh -c` semantics) is
 > hard-blocked in the ferry — desktop-only. On-device runtime behavior

@@ -13,7 +13,7 @@ numbers refer to verified artifacts (tests in-tree, binaries built).
 | Linux Mint Cinnamon/MATE/Xfce/Debian | Done | glibc build verified end-to-end; `.desktop` + install.sh; musl static build for older baselines |
 | Flatpak | Done | `packaging/flatpak/io.github.velocitydm.VelocityDM.yml` |
 | Portable version | Done | `--portable` flag (config beside the binary) + launcher script |
-| Android 8+ arm64 with 1DM-style features | Done (source) | `android/` — Views app, native Rust engine in-process (S8-W2: `crates/vdm-jni` ferrying `vdm_rpc::dispatch` — HTTP/HLS/DASH/magnet via the shared core; the Kotlin-port engine is retired), sniffer browser, takeover, foreground service; remote mode (S8-W1) pairs with a desktop daemon over authenticated TLS + token (LAN). **arm64-v8a only** — armv7 devices have no local engine (remote mode unaffected); native-engine APKs are CI-preview/owner-built until the v1.2.0 promotion owns packaging (plain-gradle APK = engine-less local mode, fail-loud banner) |
+| Android 8+ arm64 with 1DM-style features | Done (source) | `android/` — Views app, native Rust engine in-process (S8-W2: `crates/vdm-jni` ferrying `vdm_rpc::dispatch` — HTTP/HLS/DASH/magnet via the shared core; the Kotlin-port engine is retired), sniffer browser, takeover, foreground service; remote mode (S8-W1) pairs with a desktop daemon over authenticated TLS + token (LAN). **arm64-v8a only** — armv7 devices have no local engine (remote mode unaffected); native-engine APKs are CI-preview/owner-built until the v1.2.0 promotion gate (D12 resolved v1.2.0 ships the arm64-v8a native-engine APK; `release.yml` staging lands at the gate; plain-gradle APK = engine-less local mode, fail-loud banner) |
 | Browser extensions Chrome/Edge/Firefox/Opera (MV3) | Done | 4 zips built (`extensions/dist`); MV3 service worker (Firefox/Safari event-page variant); 253 node assertions |
 | Safari extension | Preview (CI build witness only) | Safari manifest variant (`downloads`/`proxy` stripped — APIs Safari lacks; gate 0019) + converter-driver CI witness (unsigned `xcodebuild` on `macos-latest`); no signed/notarized artifact — distribution is the owner Apple-ID lane (S9-W2); native messaging needs the containing-app `SafariWebExtensionHandler` bridge (W2, own gate) — see `docs/EXTENSIONS.md` §Safari |
 | Video stream sniffing/capture | Done | Extension `webRequest` sniffing with quality labels; HLS engine with AES-128 + SAMPLE-AES (AAC/TS) + EXT-X-MAP init sections; DASH `.mpd` engine (S6: static manifests — SegmentTemplate/SegmentTimeline/SegmentList/SegmentBase+SIDX, DRM loud-fail); Android sniffer browser |
@@ -38,7 +38,8 @@ takeover with cookies.
 
 | Suite | Count | Result |
 | --- | --- | --- |
-| `cargo test --workspace` (unit + integration + full-stack E2E) | 127 | all pass |
+| `cargo test --workspace` (unit + integration + full-stack E2E) | 287 | all pass |
+| `cargo test -p vdm-rpc --features lan --locked` (feature-gated LAN mode) | +5 | pass |
 | `node extensions/tests/run-tests.mjs` | 253 assertions | pass |
 | `scripts/e2e.sh` cross-component smoke | 24 checks | all pass |
 | `scripts/e2e-cross.sh` feature-combination suite | 27 checks | all pass |
@@ -83,9 +84,10 @@ connection reuse. A/B on 128 MiB / 8 connections with simulated WAN RTT:
    pipeline** (S8-W2): the release.yml android job is plain-gradle (no
    Rust step) by design, so its APKs carry no `libvdm_jni.so` and local
    mode fails loudly (banner). Native-engine APKs are CI-preview
-   (`android-native-engine` job) / owner-built; the release-packaging
-   decision is the owner-gated v1.2.0 promotion's. On-device runtime
-   behavior is owner verification (D5:A), never CI-substituted.
+   (`android-native-engine` job) / owner-built; owner round 6 (D12,
+   2026-11-30) resolved that **v1.2.0 ships the arm64-v8a native-engine
+   APK**, with the `release.yml` staging landing at the v1.2.0 promotion
+   gate (still owner-gated on D5:A). On-device runtime behavior is
+   owner verification (D5:A), never CI-substituted.
 6. Scheduler stop-window uses UTC wall-clock (documented in
-   `engine/scheduler.rs`); no DHT means private magnets without trackers
-   cannot resolve.
+   `engine/scheduler.rs`).
