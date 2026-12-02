@@ -159,7 +159,7 @@ foreground service does not already provide.
 | existing 25 jvmTest + commonTest | unchanged, lib-less | android-frontend (byte-identical) | CI, tag-cut-blocking |
 | aarch64 cross-compile + tripwires | `nm -D` asserts all six `Java_…VdmNative_*` exports; `readelf -lW` LOAD alignment ≥ 0x4000; APK `unzip -v` shows `lib/arm64-v8a/libvdm_jni.so` STORED | preview job | CI-preview |
 | local (this sandbox) | rustup stable reinstall (network verified) → `cargo test -p vdm-jni` + host cdylib build; jvmTest if the Android env re-provision succeeds (RUNBOOK recipe) | local | local, pre-push |
-| on-device runtime | add/pause/resume/remove, magnet VIEW intent incl. DHT-bootstrap network behavior, sniffed-HLS add, load-failure banner, background/Doze, dir writes | OWNER (D5:A) — rows added to S12-PROMOTION-GATES §3.4 | owner, never CI-substituted |
+| on-device runtime | add/pause/resume/remove, magnet VIEW intent incl. DHT-bootstrap network behavior, sniffed-HLS add, load-failure banner, background/Doze, dir writes | OWNER (D5:A) — rows added to S12-PROMOTION-GATES §3, item 4 (Android) | owner, never CI-substituted |
 
 Magnet/BT honesty row: routed in code (W1 shape reuse), ferry-level test
 only; on-device BT/DHT (public BEP-5 bootstrap, ephemeral UDP, tracker
@@ -234,7 +234,7 @@ config, migration + dropped-fields), `android/shared/build.gradle.kts`
 (header comment), `DownloadEngine.kt` (interface doc),
 `DownloadsViewModel.kt` (comment), `docs/SPECS/S12-PROMOTION-GATES.md`
 (§1.1 quality/magnet cells, §1.2 BT, §1.3 connections, §1.5 core-binding;
-+§3.4 native-engine device rows), `docs/ARCHITECTURE.md` (Android
++§3, item 4 native-engine device rows), `docs/ARCHITECTURE.md` (Android
 components incl. the pre-existing stale "MainActivity (Compose)" fix),
 `docs/README.md:20` (pre-existing stale "Kotlin + Compose"), `README.md`
 (:77 layout; :39 now literally true), `docs/BUILDING.md` (Android NDK +

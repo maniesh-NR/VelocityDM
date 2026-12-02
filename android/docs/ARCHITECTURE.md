@@ -135,7 +135,7 @@ Colors resolve per element via `ui/Chrome.kt`:
   cross-compile + APK-with-.so assembly (same job). On-device runtime
   (ART, arm64 load path, mobile-network BT/DHT incl. the public BEP-5
   DHT bootstrap) is OWNER verification (D5:A) — see
-  S12-PROMOTION-GATES §3.4; CI never substitutes for it.
+  S12-PROMOTION-GATES §3, item 4 (Android); CI never substitutes for it.
 
 ## Security posture (gate 0005; S8-W2 additions)
 

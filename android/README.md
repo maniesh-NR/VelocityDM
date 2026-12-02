@@ -20,7 +20,7 @@ for free.
   (content-type / extension)
 - `magnet:` links via share/open-with intents (routed to
   `downloads.addTorrent`; on-device BT/DHT behavior is an
-  owner-verification item — S12-PROMOTION-GATES §3.4)
+  owner-verification item — S12-PROMOTION-GATES §3, item 4 (Android))
 - Pause/resume with crash-safe `.part`/`.vdmctl` state (the Rust
   schema; in-flight Kotlin-era sidecars are schema-incompatible and
   restart from zero once, safely, at the upgrade)
@@ -104,7 +104,7 @@ the v1.2.0 promotion SHIPS the arm64-v8a native-engine APK, with the
 > Note: the engine's `queue.set onQueueDrained` (`sh -c` semantics) is
 > hard-blocked in the ferry — desktop-only. On-device runtime behavior
 > (ART, arm64 load path, mobile-network BT/DHT) is owner verification
-> (S12-PROMOTION-GATES §3.4), not CI-tested.
+> (S12-PROMOTION-GATES §3, item 4 (Android)), not CI-tested.
 
 ## Remote mode (S8-W1)
 
